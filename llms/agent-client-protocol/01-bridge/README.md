@@ -1,5 +1,7 @@
 # Why Is the Report Off by $6,000? A Beginner’s Guide to ACP
 
+**Part 1 of 3** · [Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | [Part 3 · Lab outline](../03-hands-on/lab/README.md)
+
 *Follow one question from a browser to a phone to a developer’s desk. Along the way, learn how the Agent Client Protocol lets an app work with an AI agent.*
 
 It’s Friday morning. You’re about to present the weekly project update. The finance team’s invoice register says $48,000. Your project report says $54,000.
@@ -236,3 +238,5 @@ A person spotted the difference between those questions. The agent helped trace 
 ---
 
 [Explore the ACP specification](https://agentclientprotocol.com/) · [ACP series](../) · [All LLM articles](../../)
+
+[Continue to Part 2 · Inside ACP](../02-protocol/README.md)
