@@ -4,7 +4,7 @@ Technical articles and companion materials, organized by topic and series.
 
 ## [Large language models](llms/)
 
-[Agent Client Protocol](llms/agent-client-protocol/) · [01 — Your Coding Agent Is Waiting. Can You Answer From Your Phone?](llms/agent-client-protocol/01-bridge/)
+[Agent Client Protocol](llms/agent-client-protocol/) · [Read the full article (7–8 min) — Your Coding Agent Is Waiting. Can You Answer From Your Phone?](llms/agent-client-protocol/01-bridge/README.md)
 
 Follow one checkout bug from a browser extension to a phone approval and a web dashboard.
 

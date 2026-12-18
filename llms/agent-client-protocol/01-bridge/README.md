@@ -26,20 +26,9 @@ The [Agent Client Protocol (ACP)](https://agentclientprotocol.com/) gives applic
 
 Here’s the design choice that makes the coffee break possible. **Run the ACP client on the machine where the code lives.** Give it a small server that your devices can reach. Together, those two pieces form what I’ll call the bridge.
 
-```mermaid
-flowchart TD
-  P[Phone app] <--> S
-  E[Browser extension] <--> S
-  W[Web dashboard] <--> S
-  subgraph Host[Development host]
-    S[HTTPS and WebSocket server] <--> B[Session router and ACP client]
-    B <-->|ACP| K[Kiro CLI]
-    B <-->|ACP| C[codex-acp]
-    B <-->|ACP| A[claude-agent-acp]
-    C <--> X[Codex]
-    A <--> Y[Claude Code]
-  end
-```
+![The bridge connects three user interfaces to Kiro CLI, Codex, and Claude Code.](diagrams/architecture.png)
+
+[Open the diagram full size](diagrams/architecture.png)
 
 *Above the bridge, you design the app API. Below it, the bridge speaks ACP to an agent or adapter.*
 
@@ -88,24 +77,9 @@ There are two IDs here. The `id` matches this request to its eventual response. 
 
 While the prompt is running, the agent can send `session/update` notifications. The bridge might receive a chunk of text, a tool call, or an update to a tool call. The dashboard can show each event as it happens. Your phone can stay quiet until there’s a decision to make.
 
-```mermaid
-sequenceDiagram
-  participant P as Phone
-  participant B as Bridge
-  participant A as Agent
-  P->>B: Send task
-  B->>A: session/prompt
-  A-->>B: session/update
-  B-->>P: Show progress
-  rect rgb(245, 200, 150)
-    A->>B: session/request_permission
-    B->>P: Show command and options
-    P->>B: Allow once
-    B->>A: Return selected option
-  end
-  A-->>B: Prompt result
-  B-->>P: Show summary
-```
+![An agent asks for permission while the original prompt is still running.](diagrams/approval.png)
+
+[Open the diagram full size](diagrams/approval.png)
 
 *The phone can also start a task. The orange arrows show a permission request and its response during a single turn.*
 
