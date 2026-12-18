@@ -32,7 +32,11 @@ Let’s unpack the name using the report.
 
 **The protocol** describes how the two sides communicate. It gives each kind of message a name and defines what information belongs in it. A request for permission, for example, can include the action the agent wants to take and the choices available to you.
 
-![You choose the goal. The client sends ACP messages to the agent, which uses a model and tools.](diagrams/roles.png)
+![The client talks to the agent over ACP. The agent can call a hosted model through a separate provider API.](diagrams/roles.png)
+
+**Where does the model run?** In the setup above, the agent runs on a computer or server. It might send the column names and your question to a model in the cloud. The model suggests comparing invoice numbers. The agent runs that comparison on the computer and can send the result back for interpretation.
+
+That last connection uses the provider’s own interface. Some setups use a local model instead. Before working with financial records, check what the agent sends off the machine. Even a few rows can contain sensitive information.
 
 Think about the difference between an email that says “Approved” and clicking **Approve** on a particular expense claim. The button connects your decision to a specific claim. Everyone can tell which expense you meant.
 
@@ -54,57 +58,73 @@ A **tool call** is an attempt to use a particular capability. Reading the regist
 
 Read the arrows from top to bottom. The first one goes from the client to the agent. Halfway down, the direction changes. The agent has a question for you, even though it’s still working on your original request.
 
-Here are three messages you might see during the investigation.
-
-- **Progress** — “I’ve checked the dates. Both reports cover the same week.” You can keep working.
-- **Permission** — “May I run the comparison test on the sample files?” A decision is pending.
-- **Result** — “These two rows account for the difference.” You can check the evidence.
-
-Imagine trying to build those three screens by searching a chat transcript for the word “permission.” Even “No further permission is needed” might trigger a button. A dedicated request gives the app a much more reliable signal.
+Imagine trying to decide when to show an approval button by searching a chat transcript for the word “permission.” Even “No further permission is needed” might trigger a button. A dedicated request gives the app a much more reliable signal.
 
 ## Why use a common protocol?
 
-Suppose your team builds a review screen with a list of files, a progress indicator, and a button to stop the task. Then another team asks to use a different coding agent.
-
-Without a shared interface, the developer may need to learn a second way to start a conversation, interpret progress, and handle interruptions. Each new feature has to account for those differences.
-
-With ACP, the developer can reuse the parts of the screen that follow the same rules. When the client and agent first connect, they exchange information about what they support. This is called **capability negotiation**. For example, a client can check whether an agent supports loading an earlier session before offering a “Resume” button.
-
-The agents can still produce different answers. One might compare the totals first. Another might inspect the program that generated the report. The protocol gives the client a consistent way to follow either investigation.
+A team can build one review screen for several agents. When the client and agent first connect, they exchange information about what they support. This is called **capability negotiation**. For example, a client can check whether an agent supports loading an earlier session before offering a “Resume” button.
 
 ## How the same task reaches your phone
 
-A code editor can start a coding agent directly on your computer. That works well until you close the editor or leave your desk. A phone app needs a way to reach the conversation that’s already in progress.
+Imagine your team has a web dashboard called **My investigations**. Behind it, a team server runs three coding tools. Each can work with files and run commands. A command-line interface (CLI) is the way you’d normally give one of these tools instructions by typing in a terminal.
 
-One solution is a **bridge**. In this design, it’s a small service running on a work computer or a server. It stays connected to the agent while you switch screens.
+On Friday morning, you sign in and see three jobs you’re allowed to view.
 
-![Browser, phone, and dashboard connect to a bridge. Its ACP client works with Kiro CLI, Codex, or Claude Code.](diagrams/architecture.png)
+| Investigation | Agent | Status |
+| --- | --- | --- |
+| Friday report | Kiro CLI | Comparing files |
+| Import tests | Codex CLI | Waiting for review |
+| Release notes | Claude Code | Draft ready |
 
-Read this picture from the middle out. The bridge has two jobs.
+Each row opens a separate conversation. You can check the release notes without interrupting the comparison. The app remembers which agent and project belong to each row.
 
-On the **device side**, it checks who you are and which projects you can access. It accepts requests from the apps over HTTPS. It can also send live updates over a secure WebSocket, a connection that stays open while the app is in use.
+### Leave your desk without losing your place
 
-On the **agent side**, the bridge acts as the ACP client. It starts the selected agent, opens the right workspace, and keeps track of each session. A workspace is the folder containing the files the agent will work with.
+**At your desk**, you select the $54,000 total in a browser extension. You preview the selection, attach the approved copies of the reports, and choose Kiro CLI. The dashboard opens a session called “Friday report.” The agent starts checking the dates. You close your laptop and head to the meeting.
 
-The three agents in the diagram are alternatives. For this investigation, you pick one. Here’s how three different screens could take part.
+**On your phone**, you open the same dashboard. The dates match. Kiro now wants permission to run a comparison on the two copies. You check the files and the proposed command, then choose “Allow once.” If it had asked to change the live register, you’d have stopped there.
 
-### In the browser, capture the question
+**Back in the browser**, you open “Friday report” and see the rows the agent flagged. You ask, “Do any other vendors use that invoice number?” You don’t have to upload the reports again.
 
-You highlight the $54,000 total in the weekly report. A browser extension lets you preview the selection and attach the approved register. You tell it to compare the two files.
+What kept the investigation alive while your laptop was closed?
 
-A useful extension shows exactly what it will send. There may be salaries, customer names, or private notes elsewhere on the page. One selected total and the right files may be enough.
+### The bridge stays on the server
 
-### On the phone, make a decision
+An **ACP bridge** is a service that connects your apps to the agents. In this example, it runs on the team server alongside the tools and the project files. The server keeps working even when every screen is disconnected.
 
-The phone buzzes while you’re walking to the meeting. The alert says “Friday report needs review.” After you unlock the app, it shows the project, the proposed action, and the files involved.
+![An extension, phone, and web app reach the server’s bridge over HTTPS. The bridge uses ACP with Kiro CLI, Codex, or Claude Code. The agents can contact cloud providers.](diagrams/architecture.png)
 
-You expected a comparison of two copies. If the request asks to update a live finance system, you have a reason to stop. If you can’t tell what an action will do, leave it for someone who can check.
+Follow the Friday report down the diagram. Each connection has a different job.
 
-### On the dashboard, inspect the evidence
+1. **App to bridge.** The phone asks for the latest update over HTTPS. The bridge checks your identity and access to this project.
+2. **Bridge to agent.** The bridge acts as the ACP client. It routes your follow-up to the Kiro session in the folder containing the reports.
+3. **Agent to cloud.** Depending on its configuration, the agent can call a hosted service. Examples include Kiro’s service, OpenAI for Codex, and Anthropic for Claude Code.
 
-A dedicated web app has room for the two reports side by side. You can click a row to see its source, check the arithmetic, and ask a follow-up question in the same session.
+### Which apps can connect?
 
-This handoff works because the bridge keeps the conversation open. Your phone only needs to reconnect to the bridge. If the computer hosting it goes to sleep, the investigation may pause. A team that needs continuous access could run the bridge on a managed server.
+A team could give its bridge a REST API, a set of web addresses that apps use to request information or submit work. Here’s a small example.
+
+| What you do | What the app sends |
+| --- | --- |
+| Open the dashboard | `GET /sessions` |
+| Check the Friday report | `GET /sessions/42` |
+| Ask a follow-up | `POST /sessions/42/messages` |
+
+Here, `42` identifies the Friday report inside the bridge. The bridge maps it to the agent’s session. A phone app, browser extension, or project management tool can connect if it supports this API and signs in successfully. These example addresses are specific to our bridge. ACP defines the messages on the agent side.
+
+### Where can the bridge run?
+
+- **On your desktop.** This is convenient for a first experiment. If that desktop sleeps, the work can pause.
+- **On a private server.** A bridge on a private IP address can serve your office network. Away from the office, your phone needs a route in, such as the company VPN.
+- **On a cloud or web server.** Choose a host that can keep the bridge and agent processes running. For public access, put an authenticated HTTPS gateway on a public address. The bridge can stay on a private network behind it. Check access on every request and keep agent credentials on the server.
+
+### What does resume really mean?
+
+Closing a browser is easy to recover from when the bridge keeps the agent alive and records updates. Reopening the same row reconnects you to that work.
+
+If the server restarts, the agent may have exited. To restore a saved conversation, the bridge needs its session details and an agent that supports loading it. Check the last completed step before rerunning anything. A saved conversation can’t tell you by itself whether an interrupted command finished.
+
+There’s one more limit. If you started a job yesterday in an unrelated terminal, installing a bridge today won’t automatically bring it into the dashboard. For the handoff above, start the job through the bridge. Switching from Kiro to Codex would also start a separate conversation unless you deliberately pass along context.
 
 ## Which invoice belongs in the report?
 
@@ -156,7 +176,7 @@ The developer gives the coding agent a smaller version of the problem.
 
 > Use the three sample rows. Write a test that expects $12,000. Run it against the current code before making changes. Show me the failure.
 
-A test is a repeatable check with an expected result. Running it first helps establish that the example actually catches the bug.
+A test is a repeatable check with an expected result.
 
 ![Counting all rows gives $18,000. Grouping by invoice alone gives $6,000. Grouping by vendor and invoice gives $12,000.](diagrams/test.png)
 
@@ -166,13 +186,13 @@ The developer can now ask for a small change and inspect the lines the agent pro
 
 ### Where Kiro CLI, Codex, and Claude Code fit
 
-A CLI, or command-line interface, lets you work with a program by typing commands. When a bridge runs a coding agent, it needs a predictable way to exchange messages with that program.
+How does the dashboard speak ACP to three different tools?
 
 - **Kiro CLI** can start in ACP mode with `kiro-cli acp`.
 - **Codex** can connect through the [codex-acp adapter](https://github.com/zed-industries/codex-acp).
 - **Claude Code** can connect through the [claude-agent-acp adapter](https://github.com/zed-industries/claude-agent-acp).
 
-An adapter translates between ACP and one agent’s interface. The bridge handles the users, devices, and sessions. Each agent still needs its own setup and credentials.
+An adapter translates between ACP and one agent’s interface. Each agent still needs its own setup and credentials.
 
 ### What one ACP message looks like
 
@@ -201,7 +221,7 @@ The `method` tells the agent what kind of request this is. The `sessionId` ident
 
 ACP uses a message format called JSON-RPC. In a local setup, the bridge can send and receive these messages through the agent program’s standard input and output, often called *stdio*. The agent can run without opening its own network port.
 
-While the test runs, the agent can send `session/update` messages. If it needs a decision, it can send `session/request_permission`. The bridge should show the choices the agent actually offered. If you answer on your phone, the dashboard should close that same request. An old notification should never approve a later command.
+While the test runs, the agent can send `session/update` messages. If it needs a decision, it can send `session/request_permission`. An old notification should never approve a later command.
 
 ## What I’d try first
 

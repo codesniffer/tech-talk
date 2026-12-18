@@ -16,6 +16,8 @@ A finance register and a project report disagree. Follow the investigation from 
 
 - [What is the Agent Client Protocol?](llms/agent-client-protocol/01-bridge/README.md#what-is-acp)
 - [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#how-the-same-task-reaches-your-phone)
+- [Where can the bridge run?](llms/agent-client-protocol/01-bridge/README.md#where-can-the-bridge-run)
+- [Can I resume my session?](llms/agent-client-protocol/01-bridge/README.md#what-does-resume-really-mean)
 - [Why do the invoice totals disagree?](llms/agent-client-protocol/01-bridge/README.md#which-invoice-belongs-in-the-report)
 - [How does this apply to flood monitoring and project management?](llms/agent-client-protocol/01-bridge/README.md#what-changes-in-other-fields)
 - [How would an engineer fix the bug?](llms/agent-client-protocol/01-bridge/README.md#how-an-engineer-would-fix-the-bug)
@@ -23,9 +25,9 @@ A finance register and a project report disagree. Follow the investigation from 
 ## Visual guide
 
 1. [The $6,000 gap](llms/agent-client-protocol/01-bridge/diagrams/gap.png)
-2. [You, the client, and the agent](llms/agent-client-protocol/01-bridge/diagrams/roles.png)
+2. [From the client to the agent and cloud model](llms/agent-client-protocol/01-bridge/diagrams/roles.png)
 3. [A conversation with a permission request](llms/agent-client-protocol/01-bridge/diagrams/approval.png)
-4. [The bridge across three devices](llms/agent-client-protocol/01-bridge/diagrams/architecture.png)
+4. [Three devices, a team server, and cloud services](llms/agent-client-protocol/01-bridge/diagrams/architecture.png)
 5. [Which invoice is a duplicate?](llms/agent-client-protocol/01-bridge/diagrams/rows.png)
 6. [Three ways to calculate the total](llms/agent-client-protocol/01-bridge/diagrams/test.png)
 
