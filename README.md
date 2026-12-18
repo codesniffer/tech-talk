@@ -14,7 +14,7 @@ Start with the reporting puzzle, then follow the protocol messages behind a phon
 
 ### [Part 1 · Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
 
-**13–15 min · 6 figures · No coding experience required**
+**13–15 min · 7 figures · No coding experience required**
 
 A finance register and a project report disagree. Follow the investigation from a browser to a phone, see why the same problem comes up in flood monitoring, and learn how a developer catches the bug.
 
@@ -23,21 +23,24 @@ A finance register and a project report disagree. Follow the investigation from 
 ## Jump to a question
 
 - [What is the Agent Client Protocol?](llms/agent-client-protocol/01-bridge/README.md#what-is-acp)
-- [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#how-the-same-task-reaches-your-phone)
-- [Where can the bridge run?](llms/agent-client-protocol/01-bridge/README.md#where-can-the-bridge-run)
-- [Can I resume my session?](llms/agent-client-protocol/01-bridge/README.md#what-does-resume-really-mean)
 - [Why do the invoice totals disagree?](llms/agent-client-protocol/01-bridge/README.md#which-invoice-belongs-in-the-report)
 - [How does this apply to flood monitoring and project management?](llms/agent-client-protocol/01-bridge/README.md#what-changes-in-other-fields)
 - [How would an engineer fix the bug?](llms/agent-client-protocol/01-bridge/README.md#how-an-engineer-would-fix-the-bug)
+- [What does an ACP conversation look like?](llms/agent-client-protocol/01-bridge/README.md#what-does-an-acp-conversation-look-like)
+- [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#how-the-same-task-reaches-your-phone)
+- [Where can the bridge run?](llms/agent-client-protocol/01-bridge/README.md#where-can-the-bridge-run)
+- [Can I resume my session?](llms/agent-client-protocol/01-bridge/README.md#what-does-resume-really-mean)
+- [Quick reference for ACP terms](llms/agent-client-protocol/01-bridge/README.md#a-quick-reference)
 
 ## Visual guide
 
 1. [The $6,000 gap](llms/agent-client-protocol/01-bridge/diagrams/gap.png)
 2. [From the client to the agent and cloud model](llms/agent-client-protocol/01-bridge/diagrams/roles.png)
 3. [A conversation with a permission request](llms/agent-client-protocol/01-bridge/diagrams/approval.png)
-4. [Three devices, a team server, and cloud services](llms/agent-client-protocol/01-bridge/diagrams/architecture.png)
-5. [Which invoice is a duplicate?](llms/agent-client-protocol/01-bridge/diagrams/rows.png)
-6. [Three ways to calculate the total](llms/agent-client-protocol/01-bridge/diagrams/test.png)
+4. [Which invoice is a duplicate?](llms/agent-client-protocol/01-bridge/diagrams/rows.png)
+5. [Three ways to calculate the total](llms/agent-client-protocol/01-bridge/diagrams/test.png)
+6. [Direct ACP and the optional bridge](llms/agent-client-protocol/01-bridge/diagrams/compare.png)
+7. [Three devices, a team server, and cloud services](llms/agent-client-protocol/01-bridge/diagrams/architecture.png)
 
 ## How to navigate TechTalk
 
