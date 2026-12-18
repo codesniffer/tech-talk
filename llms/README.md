@@ -2,8 +2,10 @@
 
 [TechTalk home](../)
 
-## Series
+A large language model (LLM) can interpret a question and suggest a next step. What happens when an app lets it work with files and tools?
 
-- [Agent Client Protocol](agent-client-protocol/) — How applications communicate with coding agents and manage sessions across devices.
+## [Agent Client Protocol](agent-client-protocol/)
 
-Each series has its own reading order. New LLM topics can start their own series alongside Agent Client Protocol.
+[01 — Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](agent-client-protocol/01-bridge/README.md)
+
+Start with a discrepancy in a weekly report. Learn how an app talks to an agent, how a phone can join the conversation, and how to test the result. Includes six illustrated examples.
