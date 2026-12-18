@@ -198,7 +198,15 @@ An adapter translates between ACP and one agent’s interface. Each agent still 
 
 ### What one ACP message looks like
 
-You’ve already seen the human version of the task. Here is a simplified version of what the bridge could send after opening a session.
+Imagine watching the developer run the three-row test before fixing the bug. Here’s what you might see on screen.
+
+> **You** — “Run the three-row test. Expect $12,000.”  
+> **Agent** — “The test failed. I expected $12,000 and got $18,000.”  
+> **Dashboard** — “Turn complete.”
+
+How can the dashboard say “complete” when the test failed? Let’s look at the three messages behind those lines. ACP uses a format called JSON-RPC to tell them apart.
+
+**1. The bridge sends your request.**
 
 ```json
 {
@@ -217,13 +225,44 @@ You’ve already seen the human version of the task. Here is a simplified versio
 }
 ```
 
-Read the last line of text first. That’s the instruction. The rest is an envelope.
+The session ID keeps the question in the Friday report conversation. The number `7` identifies this particular request. Watch where it appears again.
 
-The `method` tells the agent what kind of request this is. The `sessionId` identifies the conversation. The number `7` lets the bridge match this request to its reply. A follow-up question gets a new request number and can keep the same session ID.
+**2. The agent sends the answer as an update.**
 
-ACP uses a message format called JSON-RPC. In a local setup, the bridge can send and receive these messages through the agent program’s standard input and output, often called *stdio*. The agent can run without opening its own network port.
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "session/update",
+  "params": {
+    "sessionId": "weekly-report",
+    "update": {
+      "sessionUpdate": "agent_message_chunk",
+      "content": {
+        "type": "text",
+        "text": "The test failed. I expected $12,000 and got $18,000."
+      }
+    }
+  }
+}
+```
 
-While the test runs, the agent can send `session/update` messages. If it needs a decision, it can send `session/request_permission`. An old notification should never approve a later command.
+The dashboard can display the result immediately. A longer answer might arrive in several pieces. Each piece is called a *chunk*.
+
+**3. The agent sends the final response.**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "result": {
+    "stopReason": "end_turn"
+  }
+}
+```
+
+There’s `7` again. The bridge can now stop the spinner for that request. The agent finished its turn, and the test caught the $6,000 error. That’s exactly what the developer wanted to see before changing the code.
+
+What if the agent needs permission to run the test? In [Part 2](../02-protocol/README.md), we’ll see how it can ask you a question while you’re still waiting for an answer.
 
 ## What I’d try first
 
