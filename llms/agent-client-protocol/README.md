@@ -9,9 +9,10 @@ This series explores how applications exchange messages with AI agents. Read in 
 **13–15 min · Beginner**
 
 - [Understand ACP messages](01-bridge/README.md#what-is-acp)
+- [Compare direct ACP with a bridge](01-bridge/diagrams/compare.png)
 - [Explore the bridge diagram](01-bridge/diagrams/architecture.png)
 - [See how an engineer tests a fix](01-bridge/README.md#how-an-engineer-would-fix-the-bug)
-- [Read a sample ACP request](01-bridge/README.md#what-one-acp-message-looks-like)
+- [Follow an ACP conversation](01-bridge/README.md#what-does-an-acp-conversation-look-like)
 
 ## [Part 2 — What Really Happens When You Talk to an AI Agent?](02-protocol/README.md)
 
