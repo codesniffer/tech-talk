@@ -2,8 +2,13 @@
 
 [TechTalk](../../) / [Large language models](../)
 
-## Reading order
+This series explores how applications exchange messages with AI agents. Read in order or jump directly to a topic.
 
-1. [Your Coding Agent Is Waiting. Can You Answer From Your Phone?](01-bridge/) · 7–8 min
+## [01 — Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](01-bridge/README.md)
 
-   Explore a proposed bridge for Kiro CLI, Codex, and Claude Code. Includes architecture and permission flow diagrams and a JSON-RPC example.
+**13–15 min · Beginner**
+
+- [Understand ACP messages](01-bridge/README.md#what-is-acp)
+- [Explore the bridge diagram](01-bridge/diagrams/architecture.png)
+- [See how an engineer tests a fix](01-bridge/README.md#how-an-engineer-would-fix-the-bug)
+- [Read a sample ACP request](01-bridge/README.md#what-one-acp-message-looks-like)

@@ -1,13 +1,34 @@
 # TechTalk
 
-Technical articles and companion materials, organized by topic and series.
+How do AI tools work, and how can you check their answers? TechTalk explores these questions through everyday problems, diagrams, and software examples. Each series starts with the basics.
 
-## [Large language models](llms/)
+## Start here
 
-[Agent Client Protocol](llms/agent-client-protocol/) · [Read the full article (7–8 min) — Your Coding Agent Is Waiting. Can You Answer From Your Phone?](llms/agent-client-protocol/01-bridge/README.md)
+### [Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
 
-Follow one checkout bug from a browser extension to a phone approval and a web dashboard.
+**13–15 min · 6 figures · No coding experience required**
 
-## Adding an article
+A finance register and a project report disagree. Follow the investigation from a browser to a phone, see why the same problem comes up in flood monitoring, and learn how a developer catches the bug.
 
-Use `<topic>/<series>/<number>-<short-title>/README.md`. Number each series independently, starting at `01`. Keep diagrams and examples with the article that uses them. Link each article from its series index and add its Medium URL once published.
+[Read the full article](llms/agent-client-protocol/01-bridge/README.md) · [Browse all LLM series](llms/) · [Agent Client Protocol reading order](llms/agent-client-protocol/)
+
+## Jump to a question
+
+- [What is the Agent Client Protocol?](llms/agent-client-protocol/01-bridge/README.md#what-is-acp)
+- [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#how-the-same-task-reaches-your-phone)
+- [Why do the invoice totals disagree?](llms/agent-client-protocol/01-bridge/README.md#which-invoice-belongs-in-the-report)
+- [How does this apply to flood monitoring and project management?](llms/agent-client-protocol/01-bridge/README.md#what-changes-in-other-fields)
+- [How would an engineer fix the bug?](llms/agent-client-protocol/01-bridge/README.md#how-an-engineer-would-fix-the-bug)
+
+## Visual guide
+
+1. [The $6,000 gap](llms/agent-client-protocol/01-bridge/diagrams/gap.png)
+2. [You, the client, and the agent](llms/agent-client-protocol/01-bridge/diagrams/roles.png)
+3. [A conversation with a permission request](llms/agent-client-protocol/01-bridge/diagrams/approval.png)
+4. [The bridge across three devices](llms/agent-client-protocol/01-bridge/diagrams/architecture.png)
+5. [Which invoice is a duplicate?](llms/agent-client-protocol/01-bridge/diagrams/rows.png)
+6. [Three ways to calculate the total](llms/agent-client-protocol/01-bridge/diagrams/test.png)
+
+## How to navigate TechTalk
+
+Each topic contains a set of series. Each series has a numbered reading list. Follow the links at the end of an article to return to its series or explore another topic.
