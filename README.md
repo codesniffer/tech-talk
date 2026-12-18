@@ -2,9 +2,15 @@
 
 How do AI tools work, and how can you check their answers? TechTalk explores these questions through everyday problems, diagrams, and software examples. Each series starts with the basics.
 
+## Agent Client Protocol series
+
+[Part 1 · The $6,000 discrepancy](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · Inside ACP](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Lab outline](llms/agent-client-protocol/03-hands-on/lab/README.md)
+
+Start with the reporting puzzle, then follow the protocol messages behind a phone approval. Part 3 is in planning.
+
 ## Start here
 
-### [Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
+### [Part 1 · Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
 
 **13–15 min · 6 figures · No coding experience required**
 
