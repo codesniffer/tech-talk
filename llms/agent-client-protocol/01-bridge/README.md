@@ -1,6 +1,6 @@
 # Why Is the Report Off by $6,000? A Beginner’s Guide to ACP
 
-**Part 1 of 3** · [Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Lab outline](../03-hands-on/lab/README.md)
+**Part 1 of 3** · [Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
 
 *Start with two reports that disagree. Follow the evidence to a software bug, then see how you could carry the same investigation from your desk to your phone.*
 

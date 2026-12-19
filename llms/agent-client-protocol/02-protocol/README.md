@@ -2,7 +2,7 @@
 
 **Part 2 of 3 · Inside the Agent Client Protocol · 15–18 minute read**
 
-[Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Lab outline](../03-hands-on/lab/README.md)
+[Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
 
 *One dashboard, three coding agents, and a question that has to reach your phone before the morning meeting.*
 
@@ -430,7 +430,7 @@ One dashboard has now helped two people do different jobs. Finance has an explan
 
 ## Next up · Build the bridge
 
-In [Part 3](../03-hands-on/lab/README.md), we’ll build a small Python bridge and a web interface. We’ll start with a simulated agent so you can reproduce the stall without credentials. Then we’ll connect a real coding agent and check which assumptions survive the switch.
+In [Part 3](../03-hands-on/README.md), you’ll build a small Python bridge and a web interface. We’ll start with a simulated agent so you can reproduce the stall without credentials. Then we’ll connect a real coding agent and check which assumptions survive the switch.
 
 Until then, try a small experiment with the [trace](trace.jsonl). Cover the last line. Can you explain the $6,000 gap? Can you prove the turn finished? Now uncover it and hide the line above. Your answers should reverse.
 
@@ -440,4 +440,4 @@ Until then, try a small experiment with the [trace](trace.jsonl). Cover the last
 
 ---
 
-[Previous · Part 1](../01-bridge/README.md) | [Next · Part 3 lab outline](../03-hands-on/lab/README.md)
+[Previous · Part 1](../01-bridge/README.md) | [Next · Part 3 hands-on lab](../03-hands-on/README.md)
