@@ -10,6 +10,7 @@ import tempfile
 import webbrowser
 
 from aiohttp import web
+from pairing import Pairing, matches
 
 HERE = Path(__file__).resolve().parent
 PROMPT = ("Compare weekly.csv and register.csv by vendor and invoice. Report totals, "
@@ -267,14 +268,25 @@ class Workspace:
         await asyncio.gather(*(b.close() for b in self.chats.values()))
 
 
-def app_for(workspace):
+def app_for(workspace, mobile=None):
+    def valid(token):
+        return mobile.valid(token) if mobile else matches(token, workspace.token)
+
+
     @web.middleware
     async def auth(request, handler):
-        if request.host not in ("127.0.0.1:8765", "localhost:8765"):
+        hosts = (mobile.host,) if mobile else ("127.0.0.1:8765", "localhost:8765")
+        if request.host not in hosts:
             raise web.HTTPForbidden()
-        if request.path not in ("/", "/events") and request.headers.get("Authorization") != "Bearer " + workspace.token:
+        public = ("/", "/events", "/pair") if mobile else ("/", "/events")
+        bearer = request.headers.get("Authorization", "")
+        if request.path not in public and not (bearer.startswith("Bearer ") and valid(bearer[7:])):
             raise web.HTTPUnauthorized()
-        return await handler(request)
+        response = await handler(request)
+        if not response.prepared:
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     app = web.Application(middlewares=[auth], client_max_size=64000)
 
@@ -313,15 +325,17 @@ def app_for(workspace):
         return web.json_response(workspace.snapshot())
 
     async def events(request):
-        if request.headers.get("Origin") != "http://" + request.host:
+        if request.headers.get("Origin") != ("https://" if mobile else "http://") + request.host:
             raise web.HTTPForbidden()
         ws = web.WebSocketResponse(heartbeat=15)
         await ws.prepare(request)
         queue = asyncio.Queue(maxsize=1)
         try:
-            if await ws.receive_str(timeout=5) != workspace.token:
+            if not valid(await ws.receive_str(timeout=5)):
                 await ws.close(code=1008)
                 return ws
+            if mobile:
+                mobile.sockets.add(ws)
             workspace.screens.add(queue)
             async def snapshots():
                 while True:
@@ -336,7 +350,18 @@ def app_for(workspace):
                 await asyncio.gather(sender, return_exceptions=True)
         finally:
             workspace.screens.discard(queue)
+            if mobile:
+                mobile.sockets.discard(ws)
         return ws
+
+    if mobile:
+        app.router.add_post("/pair", mobile.redeem)
+    else:
+        pairing = Pairing(lambda phone: app_for(workspace, phone))
+        app.router.add_post("/{op:status|start|approve|stop}", pairing.control)
+        async def cleanup(app):
+            await pairing.stop()
+        app.on_shutdown.append(cleanup)
 
     app.router.add_get("/", home)
     app.router.add_get("/events", events)

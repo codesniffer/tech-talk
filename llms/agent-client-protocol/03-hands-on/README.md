@@ -116,9 +116,17 @@ The test also checks that an old key cannot answer a new question. Two identical
 
 ## Take it to a phone
 
-If your computer already accepts trusted SSH connections, try the [phone exercise](lab/README.md#try-a-phone). A private tunnel lets the phone reach the bridge while the service stays bound to the computer’s loopback address. Use the simulator, keep the host awake, and keep the private link to yourself.
+You’re leaving your desk. The comparison is still running on the computer. Can you answer the next question from the kitchen?
 
-When you answer the question on your phone, the files stay on the computer. The simulator does the arithmetic there. Your phone sends a choice and receives an updated view.
+On your home network, open **Connect phone** on the computer, choose the Wi-Fi address and select **Show QR code**. Scan the code with your phone camera. Once the secure connection is verified, compare the six digits on both screens. Click **Approve phone** on the computer.
+
+Open **Chats** on the phone and select the Friday report. Start the check on the computer and answer it on your phone. Both screens should show the same result.
+
+The computer still runs the bridge and reads the files. The phone uses its browser. There’s no SSH app required for this Wi-Fi mode. The computer must stay awake and reachable.
+
+**A note about HTTPS.** Home computers rarely have a certificate your phone trusts. This lab generates a temporary one. If the browser cannot verify it, use the [private Tailscale option](lab/README.md#remote-access-with-tailscale) or an existing SSH tunnel. The [phone guide](lab/README.md#connect-a-phone) covers each step. Two tabs on one computer also work for the entire exercise.
+
+Choose **Manage phone → Disconnect phone** when you finish. The invitation lasts two minutes and a paired tab can control all your chats for up to an hour.
 
 ## Try Codex and Claude Code side by side
 
