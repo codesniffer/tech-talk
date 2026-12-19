@@ -36,6 +36,11 @@ dialog::backdrop{background:#10282fa8}
 body{display:block}nav{display:none;position:fixed;inset:0 14% 0 0;z-index:2;box-shadow:0 0 0 100vw #0005}nav.open{display:flex}
 #menu,#hide{display:block}header{padding:10px;gap:6px}header button{padding:7px}header b{font-size:13px}
 .wrap,footer{padding:12px 15px}.intro{margin:1vh 0}h1{font-size:29px}button{font-size:13px}}
+#pairBox{max-height:93dvh;overflow:auto}
+#pairBox input,#address{width:100%;padding:9px;font:inherit}
+#qr{width:min(100%,260px);display:block;margin:auto}
+#finger{overflow-wrap:anywhere;font:12px monospace}
+#digits{font:bold 36px monospace;letter-spacing:6px;text-align:center}
 </style>
 <nav><div class="row"><b class="grow">◈ &nbsp; TechTalk</b><button id="hide" style="width:auto">×</button></div>
 <small>ACP / LAB 03</small>
@@ -43,7 +48,7 @@ body{display:block}nav{display:none;position:fixed;inset:0 14% 0 0;z-index:2;box
 <div id="list"></div><button id="help">Setup &amp; troubleshooting</button>
 <button id="closeChat">Close current chat</button></nav>
 <main>
-<header><button id="menu">☰ Chats</button><b id="name">ACP chat</b><span id="status" class="grow">Connecting</span><button id="advanced">Inspect ACP</button></header>
+<header><button id="menu">☰ Chats</button><b id="name">ACP chat</b><span id="status" class="grow">Connecting</span><button id="phone" hidden>Connect phone</button><button id="advanced">Inspect ACP</button></header>
 <div id="scroll"><div class="wrap">
 <section id="intro" class="intro"><small>BEGINNER · FRIDAY REPORT</small>
 <h1>Where did the extra $6,000 come from?</h1>
@@ -67,10 +72,31 @@ body{display:block}nav{display:none;position:fixed;inset:0 14% 0 0;z-index:2;box
 <p><b>Missing chat?</b> Reopen the current terminal link. Sessions last until you close them or stop the server.</p>
 <p><b>Advanced</b> · Inspect ACP for the message log. Choose the stall exercise from New chat to watch the timeout.</p></dialog>
 <dialog id="trace"><button class="dismiss">Back to chat</button><h2>ACP message log</h2><small>→ to agent · ← from agent</small><pre id="events"></pre><details><summary>Tool details</summary><pre id="raw"></pre></details></dialog>
+<dialog id="pairBox">
+<h2 id="pairTitle">Connect your phone</h2>
+<section id="choose" hidden>
+<p>Use your own trusted Wi-Fi. Choose this computer’s Wi-Fi address. The phone must be able to reach it.</p>
+<select id="address" aria-label="Network address"></select>
+<p id="localHint">Local HTTPS uses a temporary certificate. If your phone cannot verify it, use Tailscale or the SSH option in the guide. Never ignore a certificate warning.</p>
+<div id="remoteHint" hidden><p>Install Tailscale on both devices. Run <code>tailscale serve http://127.0.0.1:8766</code> on this computer. Paste its HTTPS address below.</p>
+<input id="tail" placeholder="https://computer.example.ts.net" aria-label="Tailscale URL"></div>
+<p class="hint">Only pair your own device. Approval grants control over every chat and access to agents on this computer for up to an hour.</p>
+<button id="make" class="primary">Show QR code</button>
+</section>
+<section id="invite" hidden>
+<p>Scan with your phone camera. Keep this window open for approval.</p>
+<img id="qr" alt="Single-use phone invitation">
+<details><summary>Address and certificate details</summary><p id="where"></p><p id="finger"></p>
+<button id="copy">Copy private invitation</button></details></section>
+<p id="pairText"></p><p id="digits"></p><small id="expires"></small>
+<div class="row"><button class="primary" hidden id="approve">Approve phone</button><button hidden id="disconnect">Disconnect</button><button id="dismissPhone">Close</button></div>
+</dialog>
 <script>
 const $=id=>document.getElementById(id), one=s=>document.querySelector(s)
 const input=one("textarea"),nav=one("nav"), names={sim:"Simulator",codex:"Codex",claude:"Claude Code"}
-const token=location.hash.slice(1)||sessionStorage.getItem("key")
+const mobile=location.protocol==="https:"
+const invitation=mobile&&location.hash.startsWith("#pair=")?location.hash.slice(6):""
+let token=invitation?null:location.hash.slice(1)||sessionStorage.getItem("key")
 if(token)sessionStorage.setItem("key",token)
 history.replaceState(null,"","/")
 let chats=[], key=sessionStorage.getItem("chat"), online=false, last="", drafts={}
@@ -154,13 +180,99 @@ one("form").onsubmit=async e=>{e.preventDefault();const prompt=input.value.trim(
  if(!await act("run",{prompt})&&old===key){input.value=prompt;render()}}
 input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();one("form").requestSubmit()}}
 function connect(){
- const socket=new WebSocket("ws://"+location.host+"/events")
+ const socket=new WebSocket((mobile?"wss://":"ws://")+location.host+"/events")
  socket.onopen=()=>socket.send(token)
  socket.onmessage=e=>{online=true;chats=JSON.parse(e.data);render()}
- socket.onclose=e=>{online=false;$("send").disabled=true;$("choices").replaceChildren()
+ socket.onclose=e=>{
+    if(mobile && e.code===1008){unpair();return}
+    online=false;$("send").disabled=true;$("choices").replaceChildren()
  $("status").textContent=e.code===1008?"Open the private link":"Reconnecting…"
  if(e.code!==1008)setTimeout(connect,1500)}
 }
-if(token)connect();else $("status").textContent="Open the private terminal link"
+let timer,phase="",url="",attempt=""
+function unpair(){
+ sessionStorage.clear()
+ document.body.replaceChildren(make("p","Phone disconnected. Scan a new code from the computer to reconnect."))
+ document.body.style.padding="25px"
+}
+async function redeem(){
+ const pair=async body=>{
+  const r=await fetch("/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  if(!r.ok)throw Error("Invalid code")
+  return r.json()
+ }
+ try{
+  const result=await pair({ticket:invitation})
+  $("pairTitle").textContent="Check these digits"
+  $("pairText").textContent="Compare this number with the computer, then approve there. Leave this screen open."
+  $("digits").textContent=result.code
+  $("dismissPhone").hidden=true
+  $("pairBox").showModal()
+  for(let i=0;i<125;i++){
+   await new Promise(resolve=>setTimeout(resolve,1000))
+   if((await pair({secret:result.secret})).approved){
+    sessionStorage.setItem("key",result.secret)
+    token=result.secret
+    $("pairBox").close();connect();return
+   }
+  }
+ }catch{}
+ unpair()
+}
+function drawPair(s){
+ $("expires").textContent=s.phase==="off"?"":"Expires in "+s.seconds+" seconds"
+ if(phase===s.phase && (phase!=="pending"||attempt===s.attempt))return
+ phase=s.phase
+ $("phone").textContent=phase==="off"?"Connect phone":"Manage phone"
+ $("choose").hidden=phase!=="off";$("invite").hidden=phase!=="invited"
+ $("approve").hidden=phase!=="pending";$("disconnect").hidden=phase==="off"
+ $("disconnect").textContent=phase==="connected"?"Disconnect phone":"Cancel pairing"
+ $("digits").textContent=s.code||"";attempt=s.attempt||""
+ $("pairText").textContent=phase==="connected"?"Phone connected. Disconnect here when finished.":phase==="pending"?"Only approve if these digits match your phone. Otherwise cancel.":""
+ url=s.url||""
+ if(phase==="off"){
+  const list=$("address");list.replaceChildren()
+  for(const [ip,name] of Object.entries(s.addresses))list.add(new Option(name+" · "+ip,ip))
+  list.add(new Option("Tailscale · private remote access","remote"))
+  list.onchange()
+ }
+ if(phase==="invited"){
+  $("qr").src="data:image/png;base64,"+s.qr
+  $("where").textContent=s.host
+  $("finger").textContent=s.fingerprint?"Certificate SHA-256: "+s.fingerprint:"HTTPS through Tailscale Serve"
+ }else $("qr").removeAttribute("src")
+}
+async function control(action,data){
+ clearTimeout(timer)
+ try{
+  const s=await post(action,data);drawPair(s)
+  if($("pairBox").open&&s.phase!=="off")timer=setTimeout(()=>control("status"),1200)
+ }catch(e){$("pairText").textContent=e.message}
+}
+$("address").onchange=()=>{
+ const remote=$("address").value==="remote"
+ $("localHint").hidden=remote;$("remoteHint").hidden=!remote
+}
+$("phone").onclick=()=>{phase="";$("pairBox").showModal();control("status")}
+$("pairBox").onclose=()=>clearTimeout(timer)
+$("pairBox").oncancel=e=>{if(mobile)e.preventDefault()}
+$("dismissPhone").onclick=()=>$("pairBox").close()
+$("make").onclick=()=>{
+ let address=$("address").value
+ if(address==="remote"){
+  try{const u=new URL($("tail").value.trim())
+   if(u.protocol!=="https:"||!u.hostname.endsWith(".ts.net")||u.pathname!=="/"||u.port)throw Error()
+   address=u.hostname
+  }catch{$("pairText").textContent="Use the https://…ts.net address from Tailscale Serve.";return}
+ }
+ control("start",{address})
+}
+$("copy").onclick=async()=>{await navigator.clipboard.writeText(url);$("copy").textContent="Copied"}
+$("approve").onclick=()=>control("approve",{attempt})
+$("disconnect").onclick=()=>control("stop")
+$("phone").hidden=mobile
+if(invitation)redeem()
+else if(token)connect()
+else $("status").textContent=mobile?"Scan a new QR code":"Open the private terminal link"
 </script>
 </html>

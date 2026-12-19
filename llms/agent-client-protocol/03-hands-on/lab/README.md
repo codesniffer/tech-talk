@@ -1,6 +1,6 @@
 # ACP chat lab
 
-[Part 3 walkthrough](../README.md) · [Start](#start) · [First chat](#first-chat) · [Codex and Claude](#codex-and-claude) · [Advanced](#advanced) · [Troubleshooting](#troubleshooting)
+[Part 3 walkthrough](../README.md) · [Start](#start) · [First chat](#first-chat) · [Codex and Claude](#codex-and-claude) · [Connect a phone](#connect-a-phone) · [Advanced](#advanced) · [Troubleshooting](#troubleshooting)
 
 Start with a browser and the simulator. No model account or API key is needed. The simulator follows a script and calculates totals from two CSVs. Only Codex and Claude Code use a live model.
 
@@ -72,17 +72,51 @@ uv run --locked check_api.py
 
 The tests exercise the simulator, altered data, late approvals, cancellation, session isolation, authentication and a race between competing decisions. The second command needs permission to bind a temporary loopback port. Neither test uses a live provider.
 
-### Try a phone
+## Connect a phone
 
-Use only your own trusted devices. With the host awake and SSH already configured, run `uv run --locked bridge.py --no-browser` on the host. In the phone’s SSH app, forward phone port 8765 to 127.0.0.1 port 8765 on that host. A terminal equivalent is:
+**Same home Wi-Fi?** Start with the camera and browser on your phone. You don’t need an SSH app for this mode. Your phone must be able to reach the computer, and the browser must accept its HTTPS certificate. If your browser can’t verify it, use the Tailscale or SSH option below.
+
+| Mode | What you need | Same Wi-Fi? |
+| --- | --- | --- |
+| Local (default) | Two browser tabs on the computer | No network connection after setup |
+| Home Wi-Fi | Browser, camera, and a verified local certificate | Yes, or the same trusted LAN |
+| Remote | Tailscale on both devices with Serve enabled | No |
+| SSH alternative | Phone SSH client and an existing trusted SSH server | Any network that reaches the SSH server |
+
+### Pair on home Wi-Fi
+
+1. Start the lab on the computer. Keep it awake. Use a regular home network, not guest Wi-Fi. Your computer can also use Ethernet on the same router.
+2. In the desktop chat, click **Connect phone**. Choose the address of your Wi-Fi or Ethernet adapter, typically 192.168.x.x or 10.x.x.x. Click **Show QR code**. If prompted by a firewall, allow access only on the trusted private network.
+3. Scan the QR with your phone camera within two minutes. Open the link in your usual browser. Keep both windows open.
+4. **Check HTTPS first.** The temporary certificate is self-signed. Most browsers will warn. The desktop shows its SHA-256 fingerprint under **Address and certificate details**. Only proceed if you can verify the certificate against that fingerprint using a browser or trusted device configuration that supports it. If you cannot, cancel pairing and use Tailscale or SSH. Do not disable certificate checks or install a root certificate from the network.
+5. Check that the same six digits appear on both screens. Only then click **Approve phone** on the computer. If the numbers differ, or you didn’t make the request, cancel.
+6. On your phone, tap **Chats** and select the same conversation. Click **Compare the reports** and **Send** on the computer. Choose **Allow once** on the phone. Look for the $6,000 result on both screens.
+7. On the computer choose **Manage phone → Disconnect phone**. Close the phone tab. The connection also expires automatically after one hour or when the server stops.
+
+The QR is a single-use invitation. Scanning it does not authorize the phone. The private desktop link stays on the computer. One paired tab can read and control **all** chats, including live agents. Treat it like access to your keyboard. Use your own phone and the simulator for the exercise. Disconnecting stops future access but cannot undo an action you already approved.
+
+### Remote access with Tailscale
+
+Use this option for a trusted HTTPS address on a phone that cannot verify the temporary certificate, or when you’re away from home.
+
+1. Sign in to the same private Tailscale network on both devices. Ensure the phone can reach the computer and that your tailnet permits HTTPS and [Tailscale Serve](https://tailscale.com/kb/1312/serve). Restrict access to your own devices.
+2. On the computer start the lab. In another terminal run `tailscale serve http://127.0.0.1:8766`. Follow any setup instructions. Keep the command running. Use **Serve**, never public Funnel.
+3. On the desktop select **Connect phone → Tailscale · private remote access**. Paste the HTTPS address Serve printed, for example `https://my-pc.example.ts.net`. Choose **Show QR code**. The bridge starts a separate loopback listener for the proxy.
+4. Scan the QR and compare digits on both devices. Approve on the computer before leaving home. Keep the paired tab, computer and Serve running. When finished disconnect and stop Serve with Ctrl+C.
+
+A new pairing always requires desktop approval. This lab supports short sessions, not unattended remote administration. Never forward ports 8765 or 8766 from your router.
+
+### SSH alternative
+
+For an existing SSH setup, keep phone pairing off. Forward phone port 8765 to the host’s 127.0.0.1 port 8765 using a trusted SSH client. For example:
 
 ```sh
 ssh -N -L 127.0.0.1:8765:127.0.0.1:8765 user@your-host
 ```
 
-Verify the host key. Keep the tunnel open and open the host’s original private link in the phone browser. Close the tunnel and stop the bridge after testing. Do not publish this lab to the internet.
+Verify the SSH host key and open the full private terminal link on your own phone through the tunnel. This gives desktop privileges and bypasses QR pairing. Close the tunnel and stop the lab to invalidate the link.
 
-### Inspect the API
+## Inspect the API
 
 The HTTP API uses a bearer token. The WebSocket receives that token in its first frame. This is one trusted user with several chats, not a multi-user service.
 
@@ -102,6 +136,10 @@ The lab handles a subset of ACP v1. It keeps the latest 60 event labels per chat
 
 | Symptom | Try this |
 | --- | --- |
+| QR link won’t load | Check the chosen interface, private firewall and guest network isolation. The address 127.0.0.1 on a phone usually means the phone itself. |
+| Phone reports an untrusted certificate | Follow the verification guidance above or use Tailscale Serve. The certificate changes for every invitation. |
+| QR expired or already scanned | Cancel pairing and generate a fresh code. Use the same browser tab until approved. |
+| Tailscale returns a proxy error | Start Serve and select Tailscale mode in the desktop UI. Port 8766 opens only while pairing or connected. |
 | No uv or Python | [Install uv](https://docs.astral.sh/uv/getting-started/installation/), reopen your terminal, and run `uv run --locked bridge.py` inside lab. |
 | Launcher blocked or missing execute permission | Inspect the downloaded files. Use the uv command directly or `sh Start.command` on macOS/Linux. |
 | Dependency download fails | Check internet access and proxy settings. Update uv if it cannot read the lockfile. |
