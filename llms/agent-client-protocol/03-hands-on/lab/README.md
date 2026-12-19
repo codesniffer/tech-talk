@@ -1,103 +1,113 @@
-# Friday report · ACP bridge lab
+# ACP chat lab
 
-[Read Part 3](../README.md) · [Part 2 trace](../../02-protocol/trace.jsonl) · [Series](../../README.md)
+[Part 3 walkthrough](../README.md) · [Start](#start) · [First chat](#first-chat) · [Codex and Claude](#codex-and-claude) · [Advanced](#advanced) · [Troubleshooting](#troubleshooting)
 
-Run a Python bridge, a web dashboard and a separate ACP simulator. Start with the simulator, which needs no model account. The optional live path runs a locally installed coding agent.
+Start with a browser and the simulator. No model account or API key is needed. The simulator follows a script and calculates totals from two CSVs. Only Codex and Claude Code use a live model.
 
-## 1. Set up
+## Start
 
-Use Python 3.11 or newer and a modern browser. Download the repository from GitHub with **Code → Download ZIP** and extract it, or clone it. In the repository root run:
+Download and extract the lab ZIP, or download the repository with **Code → Download ZIP** and open `llms/agent-client-protocol/03-hands-on/lab`. Keep the whole folder together. First launch needs internet access and either [uv](https://docs.astral.sh/uv/getting-started/installation/) or a working Python 3 installation with venv and pip.
 
-```sh
-cd llms/agent-client-protocol/03-hands-on/lab
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-Windows PowerShell users can stay in the lab directory and use the environment directly:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe bridge.py
-```
-
-Replace 3.12 with your installed version. Use that same Python executable for the commands below. If you extracted a standalone copy of the lab, start inside the folder containing bridge.py.
-
-## 2. Find the stall
-
-```sh
-python bridge.py --stall
-```
-
-Open the private URL printed in your terminal. Choose **Compare files**. The simulator asks for permission. For four seconds the bridge deliberately withholds the decision UI, then cancels the turn. This bounded demonstration reproduces the symptom of a blocked reader. It does not freeze the event loop.
-
-Stop the server with Ctrl+C. The link changes on each start.
-
-## 3. Run the working bridge
-
-```sh
-python bridge.py
-```
-
-Open the new terminal link in two tabs. Use the original link for each tab because the dashboard removes its secret fragment from the address bar. Keep the link private. It grants control over this session.
-
-1. In tab A click **Compare files**. Look for prompt 7, a tool update and permission 91.
-2. Reload tab A. Its pending decision should still appear. Open **Inspect action** in tab B and choose **Allow once**.
-3. Both tabs should show weekly $54,000, register $48,000, gap $6,000 and North invoice 1042. Only one tool card should appear.
-4. Run again and choose **Reject**. The simulator declines to open the files.
-5. Start once more and click **Stop** while the decision is waiting. Both tabs should lose their buttons and show `cancelled`.
-
-The server copies [register.csv](data/register.csv) and [weekly.csv](data/weekly.csv) into a new temporary working directory on startup. To try a change, stop the server, remove the final North row from weekly.csv, then restart. Expect a zero gap. Restore the row and change its amount to 5900. Expect a review flag. Restore 6000 when done. Use whole-dollar integers and a single register row per vendor and invoice.
-
-## 4. Check your work
-
-Run these commands from the lab directory. They start their own simulator processes.
-
-```sh
-python -m unittest -v
-python check_api.py
-```
-
-The first command covers the bounded stall, duplicate replies, invalid options, cancellation, rejection, stale approvals and changes to the input data. The second starts a temporary loopback HTTP server. Two simultaneous decisions must yield a 200 and a 409. An unauthenticated session read must yield a 401.
-
-## 5. Connect a real agent (optional)
-
-Use a disposable, restricted development environment. The temporary working directory is **not a sandbox**. The agent inherits your environment and can have more access than the sample files. A provider may receive data and charge for usage. Keep real records and unrelated credentials out of this environment. Never approve an action you cannot assess.
-
-Install one ACP-capable tool from its publisher. Sign in through its normal CLI first. Stop the simulator and choose one command.
-
-| Required command on PATH | Start the bridge |
+| Computer | Launch from the extracted lab folder |
 | --- | --- |
-| [Kiro CLI](https://kiro.dev/docs/cli/) with ACP support | `python bridge.py --agent kiro` |
-| [codex-acp](https://github.com/zed-industries/codex-acp) | `python bridge.py --agent codex` |
-| [claude-agent-acp](https://github.com/zed-industries/claude-agent-acp) | `python bridge.py --agent claude` |
+| Windows | Double-click **Start.cmd** |
+| macOS | Double-click **Start.command**. If blocked, use the terminal command below. |
+| Linux | In a terminal in this folder run `sh Start.command` |
+| Any platform with uv | Run `uv run --locked bridge.py` |
 
-The bridge starts the selected executable over stdio. It expects ACP v1, existing authentication, an agent with its own file tools, and no required client-side terminal or filesystem services. The fixed prompt is in [bridge.py](bridge.py). Real agents choose their own actions, IDs and approval options. A read may require no approval. Compare the answer with the CSVs, not the wording in the screenshot.
+The launchers use an existing uv or install it locally in `.bootstrap` using Python 3. uv manages Python 3.11–3.14 and the packages listed in [uv.lock](uv.lock). No manual environment activation is needed.
 
-If startup fails, check the executable name and login from the same shell. An authentication request that requires interactive ACP sign-in is outside this sample. For a missing method, check the agent's required client capabilities. If the process dies, restart the bridge. If a live action was interrupted, inspect its effects first.
+The browser opens automatically. Leave the terminal running. For another tab, copy the **private link from the terminal**. The browser hides its secret after opening it. Everyone with that link can see all chats, use your agents and approve actions. Do not share it. Stop the server with Ctrl+C when done.
 
-## 6. Try your phone (optional)
+## First chat
 
-Two tabs are enough for the lab. For a phone, use the simulator and an existing trusted SSH connection to the machine running the bridge. In a phone SSH client with local forwarding, forward phone port 8765 to 127.0.0.1 port 8765 on that machine. The equivalent command in a phone terminal is:
+1. Choose **Compare the reports**, then **Send**. The first chat is already in Simulator mode.
+2. Click **Inspect action**. Check the filenames. Choose **Allow once**.
+3. Expect weekly $54,000, register $48,000 and a $6,000 gap. North’s invoice 1042 appears twice.
+4. Ask “Why keep West’s invoice?” in the same chat. The simulator explains why both vendors matter. It only handles this exercise, even if you type unrelated questions.
+5. Pick **New chat → Simulator → Create chat**. Switch between conversations in the sidebar. On a small screen tap **Chats**.
+
+Chats live in memory while the server runs. Each chat has a separate agent process and a fresh copy of the sample files. Up to eight can be open. Use **Close current chat** to remove an idle conversation from every screen. Keep at least one open. A restart resets all chats.
+
+## Codex and Claude
+
+Choose one provider, or try them in separate chats. Start in a restricted test environment. A temporary working folder does not sandbox an agent. Live agents inherit the host environment and may use tools, send data outside your machine and incur charges. Use synthetic data only.
+
+| Provider | Before connecting, in a terminal on the lab host | Check local status |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/cli/) | Install Codex CLI and run `codex login` | `codex login status` |
+| [Claude Code](https://code.claude.com/docs/en/quickstart) | Install Claude Code and run `claude auth login` | `claude auth status` |
+
+Install [Node.js 22+](https://nodejs.org/) for automatic adapter downloads via npx. Restart the lab after changing PATH. The bridge prefers an existing `codex-acp` or `claude-agent-acp` executable. Otherwise it requests [Codex ACP 2.16.1](https://www.npmjs.com/package/@agentclientprotocol/codex-acp/v/2.16.1) or [Claude Agent ACP 0.118.1](https://www.npmjs.com/package/@agentclientprotocol/claude-agent-acp/v/0.118.1) via npx on first connection. The simulator needs neither Node nor a provider login.
+
+1. Select **New chat → Codex** or **Claude Code**. Read the notice, then select **Connect & verify**.
+2. The bridge initializes ACP, opens a session, and sends a short model prompt asking for `ACP_OK`. The prompt may be billable. The bridge declines permission requests during this check.
+3. A live chat opens only after the expected text and a normal end of turn. Failure leaves your existing chats intact. The test confirms a working reply at that moment, not an account identity or ongoing availability.
+4. Try the same sample question. Real agents can choose different steps. If the agent already has read access you may see no approval. Check **Inspect ACP** before diagnosing a stall.
+
+Never enter a password or API key in the dashboard. Authentication belongs in the provider’s own login flow.
+
+## Advanced
+
+### Reproduce the stall
+
+Choose **New chat → Advanced · reproduce a stall → Create chat**. Send a sample prompt and click **Inspect ACP**. The agent asks question 91 while prompt 7 is pending. This exercise deliberately suppresses the approval UI for four seconds and cancels the turn. Compare that log with a fresh simulator chat and the [Part 2 trace](../../02-protocol/trace.jsonl).
+
+### Test two screens
+
+Open the terminal link twice. Choose the same session in both tabs. Start a comparison, reload one tab, and approve on the other. Both should update. Repeat with **Reject**, then with **Stop**. In a separate session, try another prompt while the first is pending.
+
+### Change the evidence
+
+Edit [weekly.csv](data/weekly.csv) and start a **new** simulator chat to copy your changes. Remove the last North row to get a zero gap. Restore that row with 5900 to get a review flag. Restore 6000 when done. Use whole-dollar integers and one [register](data/register.csv) row per vendor and invoice.
+
+### Run checks
+
+With uv on PATH, run these from the lab folder. If the launcher installed uv locally, use `.bootstrap/bin/uv` on macOS/Linux or `.bootstrap\Scripts\uv.exe` on Windows in place of uv.
+
+```sh
+uv run --locked python -m unittest -v
+uv run --locked check_api.py
+```
+
+The tests exercise the simulator, altered data, late approvals, cancellation, session isolation, authentication and a race between competing decisions. The second command needs permission to bind a temporary loopback port. Neither test uses a live provider.
+
+### Try a phone
+
+Use only your own trusted devices. With the host awake and SSH already configured, run `uv run --locked bridge.py --no-browser` on the host. In the phone’s SSH app, forward phone port 8765 to 127.0.0.1 port 8765 on that host. A terminal equivalent is:
 
 ```sh
 ssh -N -L 127.0.0.1:8765:127.0.0.1:8765 user@your-host
 ```
 
-Verify the host key, keep the tunnel open, and open the bridge’s private terminal link in the phone browser. Keep the host awake. Close the tunnel and stop the bridge when finished. Do not expose the lab port to the internet.
+Verify the host key. Keep the tunnel open and open the host’s original private link in the phone browser. Close the tunnel and stop the bridge after testing. Do not publish this lab to the internet.
 
-## Interface and limits
+### Inspect the API
 
-This is a single-user teaching app. The REST endpoints require an Authorization header with the bearer token from the URL fragment. The dashboard sends the same token as the first WebSocket frame. The server accepts loopback hostnames on port 8765.
+The HTTP API uses a bearer token. The WebSocket receives that token in its first frame. This is one trusted user with several chats, not a multi-user service.
 
 | Route | Purpose |
 | --- | --- |
-| GET /session | Current view, including pending decisions |
-| POST /run | Start one fixed comparison, conflict if busy |
-| POST /decide | Supply JSON with the current decision key and an offered choice ID |
-| POST /cancel | Ask the agent to cancel the current turn |
-| WebSocket /events | Receive a full snapshot on connection and subsequent changes |
+| GET /sessions | List live chats, history and outstanding choices |
+| POST /new | Start a chat with mode sim, codex or claude. Live modes require confirm=true. |
+| POST /run | Send a prompt with the chat key |
+| POST /decide | Supply the chat key, decision key and offered choice ID |
+| POST /cancel | Cancel the active turn for a chat key |
+| POST /close | End an idle chat |
+| WebSocket /events | Receive snapshots of all live sessions |
 
-The app keeps the latest turn, pending options and 60 event labels in memory. It has no persistent history, per-user access control, automatic retries or restart recovery. Every holder of the private link has the same privileges. Restarting invalidates the old link. The application only handles the subset of ACP used here.
+The lab handles a subset of ACP v1. It keeps the latest 60 event labels per chat and no durable history. It does not implement client-side terminal or filesystem services. Closing a chat removes its in-memory history. A provider may retain its own records.
+
+## Troubleshooting
+
+| Symptom | Try this |
+| --- | --- |
+| No uv or Python | [Install uv](https://docs.astral.sh/uv/getting-started/installation/), reopen your terminal, and run `uv run --locked bridge.py` inside lab. |
+| Launcher blocked or missing execute permission | Inspect the downloaded files. Use the uv command directly or `sh Start.command` on macOS/Linux. |
+| Dependency download fails | Check internet access and proxy settings. Update uv if it cannot read the lockfile. |
+| Port 8765 in use | Stop the earlier lab with Ctrl+C or reuse its private link. |
+| Browser didn’t open or says “Open the private link” | Paste the entire URL printed by the current terminal, including the fragment after #. |
+| Sign-in required despite CLI status | Reauthenticate the selected CLI on the same host, check account access and retry. CLI status alone does not prove the adapter can reach a model. |
+| Adapter startup fails | Check Node.js 22+, npx, network, supported model and billing. Review terminal errors without sharing secrets. |
+| Approval never appears | Check **Inspect ACP**. The stall exercise cancels deliberately. Live agents may not ask. |
+| Stuck or disconnected | Check the last tool’s effects before retrying. Restart the lab if necessary. This clears in-memory chats. |

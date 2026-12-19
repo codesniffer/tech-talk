@@ -2,7 +2,7 @@
 
 **Part 3 of 3 · Hands-on lab · Allow 30–45 minutes**
 
-[Part 1 · The reporting puzzle](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | **[Open the lab and setup instructions](lab/README.md)**
+[Part 1 · The reporting puzzle](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
 
 Open two browser tabs. In the first, ask an agent to investigate a report. When the agent asks for permission, close that tab.
 
@@ -12,7 +12,7 @@ If you’ve ever closed a window and wondered whether a job was still running, y
 
 In [Part 1](../01-bridge/README.md), our Friday report was $6,000 higher than the invoice register. In [Part 2](../02-protocol/README.md), we found a way for the client and agent to get stuck waiting for each other. This time you can reproduce the stall, inspect the messages, and see the fix work.
 
-All you need for the first run is Python 3.11 or newer and a browser. The simulator runs locally and reads two small CSV files. No AI account is required. If you already use a coding agent, you can try that near the end.
+The launchers use uv to set up Python and the lab dependencies. You’ll need a browser, internet access on first launch, and either uv or Python 3. The simulator runs locally and reads two small CSV files. No AI account is required. If you already use a coding agent, you can try that near the end.
 
 ## Meet the two programs
 
@@ -28,35 +28,21 @@ The browser talks to the bridge over HTTP and a WebSocket. The bridge talks to t
 
 We’ll use a simulator because we want the same interruption every time. It follows a fixed script for the conversation and calculates the answer from the files. There’s no language model choosing the next step.
 
-## First, make it fail
+## Beginner · Your first chat
 
-Follow the [setup instructions](lab/README.md#1-set-up). From the lab folder, run:
-
-```sh
-python bridge.py --stall
-```
-
-Open the private link printed in your terminal. Click **Compare files** and watch the message list.
-
-The bridge sends prompt 7. The agent announces a tool call and asks question 91. You can see the request arrive, yet there’s no approval button.
-
-After four seconds the bridge cancels the turn. We deliberately suppressed the permission handler for this exercise. The timer means you can observe the failure without having to kill a frozen process.
-
-Before continuing, try to explain why a longer timeout wouldn’t solve the problem. What piece of information does the agent still need?
-
-## Let the agent ask a question
-
-Stop the bridge with Ctrl+C. Run the same program without the stall switch.
+Download the repository and open the [lab folder](lab/README.md#start). On Windows double-click **Start.cmd**. On macOS double-click **Start.command**. On Linux run `sh Start.command`. With uv installed you can also use one command on all three platforms.
 
 ```sh
-python bridge.py
+uv run --locked bridge.py
 ```
 
-Open the new link in two tabs. Click **Compare files** in one. Leave the question unanswered for a moment.
+The browser opens a chat workspace. The sidebar lists your conversations. Each one has an agent, a message history and its own copies of the reports. We’ll start with the simulator. You can add a live Codex or Claude Code chat later.
 
-![The desktop dashboard shows permission request 91 alongside the live ACP message list.](images/dashboard.png)
+Open the private terminal link in a second tab. In the first tab choose **Compare the reports** and press **Send**. Leave the question unanswered for a moment.
 
-Look at the two sides of the screen. The left shows a decision about two files. The right shows how the question got there.
+![The desktop dashboard shows permission request 91 in the Friday report chat.](images/dashboard.png)
+
+Select **Inspect ACP**. The log shows how a decision about two files reached your screen.
 
 1. The bridge and the agent agree on a protocol version.
 2. The agent creates a conversation for the sample folder.
@@ -65,7 +51,7 @@ Look at the two sides of the screen. The left shows a decision about two files. 
 
 Find the same sequence in the [Part 2 trace](../02-protocol/trace.jsonl). The wording differs slightly. The order of the requests is what matters.
 
-### Why does the button work this time?
+### What keeps the question alive?
 
 Open [bridge.py](lab/bridge.py) and find `dispatch`. When a permission request arrives, the bridge creates a one-time key and stores the available choices. It can return to reading messages immediately.
 
@@ -75,7 +61,7 @@ There are two clocks here. The program can process a message in milliseconds. Yo
 
 ## Walk away from the first screen
 
-Close the first tab. Refresh the second one. The question should still be there.
+Close the first tab. Refresh the second one and select the same conversation in **Chats**. The question should still be there.
 
 Choose **Inspect action**. Check that the simulator wants to read the two sample files. Now choose **Allow once**.
 
@@ -83,7 +69,7 @@ Choose **Inspect action**. Check that the simulator wants to read the two sample
 
 *The same dashboard in a phone-sized browser. A physical phone is optional.*
 
-You should see the result before the final response to prompt 7. The dashboard can receive several messages quickly enough to paint them together. Use the event list to check their order.
+You should see the result before the final response to prompt 7. The dashboard can receive several messages quickly enough to paint them together. Open **Inspect ACP** to check their order. Now type “Why keep West’s invoice?” in the same chat. The simulator handles a few questions about this example. It always compares the files, even if you ask about another topic.
 
 The app uses a simple recovery strategy. Each time a screen connects, the bridge sends a complete snapshot of the current turn. A new tab can redraw a pending question without asking the agent to repeat it. Stop the Python process, though, and the in-memory session is gone.
 
@@ -101,19 +87,25 @@ Try changing the evidence.
 | Restore that row with $5,900 | The gap becomes $5,900 and North needs review |
 | Restore the original $6,000 | The simulator identifies the repeated invoice again |
 
-Restart the bridge after each edit. It works on temporary copies made at startup.
+Choose **New chat → Simulator** after each edit. Only new sessions pick up the changed files. Switch back to the original conversation to compare results.
 
 Why flag the $5,900 row? It could be a correction. The program can show us a disagreement. Deciding which bill is valid belongs to the person responsible for the register.
 
+## Advanced · Reproduce the stalled client
+
+Choose **New chat → Advanced · reproduce a stall**. Send the sample question and open **Inspect ACP**. The agent asks for permission, but this time we deliberately suppress the approval. After four seconds the bridge cancels the turn.
+
+Request 7 needs the comparison. The comparison needs your answer to request 91. A longer timeout won’t supply that answer. In the working chat, the dispatcher handles question 91 while prompt 7 is still open. Compare the logs by switching between the two sessions.
+
 ## Make two screens disagree
 
-Open the same private link twice. Start another comparison. Approve on one screen and watch the other screen lose its buttons. Try **Stop** on the next run while a question is pending.
+Open the same private link twice and select the same regular simulator session. Start another comparison. Approve on one screen and watch the other screen lose its buttons. Try **Stop** on the next run while a question is pending.
 
 It’s surprisingly hard to press two buttons at precisely the same time. Let a test do it.
 
 ```sh
-python -m unittest -v
-python check_api.py
+uv run --locked python -m unittest -v
+uv run --locked check_api.py
 ```
 
 The second command sends conflicting decisions concurrently. One gets HTTP 200. The other gets 409, which means the decision is no longer available. The agent receives one answer.
@@ -124,23 +116,21 @@ The test also checks that an old key cannot answer a new question. Two identical
 
 ## Take it to a phone
 
-If your computer already accepts trusted SSH connections, try the [phone exercise](lab/README.md#6-try-your-phone-optional). A private tunnel lets the phone reach the bridge while the service stays bound to the computer’s loopback address. Use the simulator, keep the host awake, and keep the private link to yourself.
+If your computer already accepts trusted SSH connections, try the [phone exercise](lab/README.md#try-a-phone). A private tunnel lets the phone reach the bridge while the service stays bound to the computer’s loopback address. Use the simulator, keep the host awake, and keep the private link to yourself.
 
 When you answer the question on your phone, the files stay on the computer. The simulator does the arithmetic there. Your phone sends a choice and receives an updated view.
 
-## Swap in a coding agent
+## Try Codex and Claude Code side by side
 
-With the simulator working, try a tool you already have installed and signed in. The [live-agent instructions](lab/README.md#5-connect-a-real-agent-optional) cover Kiro CLI, Codex and Claude Code. Use a restricted environment with synthetic files. Real agents may access other resources and contact a paid model provider.
+Follow the [live-agent setup](lab/README.md#codex-and-claude) in a restricted environment. Choose **New chat → Codex** or **Claude Code**. Select **Connect & verify** to launch the adapter and send a small test prompt. Provider usage may incur charges.
 
-For example, with an authenticated Kiro CLI that supports ACP, stop the first bridge and run:
+Here’s a failure worth looking for. An agent can initialize, create a session and still fail when it contacts the model. That’s why the lab waits for an actual reply before it opens a live chat. If the check fails, you can keep working in the simulator. Open **Setup help** for the sign-in commands.
 
-```sh
-python bridge.py --agent kiro
-```
+If you have both accounts, open a separate conversation for each. Give both agents the same instruction.
 
-The browser still asks for a comparison. The bridge now starts Kiro CLI instead of the simulator. Watch what changes. Does it ask before reading? Does it use one tool call or several? Does it distinguish North from West?
+> Compare the two CSV files. Why is the report off by $6,000? Show the rows you relied on. Leave the files unchanged.
 
-The real agent can choose different steps and request different permissions. It may already be allowed to read the samples. A missing approval button alone doesn’t prove the client is stuck. Check whether the agent actually sent a permission request.
+Switch between the sessions while the agents work. Does each ask for permission? Which one explains why West’s invoice is valid? Check the evidence, then ask a follow-up in one chat and confirm that the other conversation stays separate.
 
 ## What you built
 

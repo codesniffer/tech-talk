@@ -1,4 +1,4 @@
-"""One local user, one live session, many screens. Python 3.11+."""
+"""One local user, separate live sessions, many screens. Python 3.11+."""
 import argparse
 import asyncio
 import json
@@ -7,28 +7,45 @@ import secrets
 import shutil
 import sys
 import tempfile
+import webbrowser
 
 from aiohttp import web
 
 HERE = Path(__file__).resolve().parent
 PROMPT = ("Compare weekly.csv and register.csv by vendor and invoice. Report totals, "
           "duplicates and conflicting amounts. Leave files unchanged.")
-COMMANDS = {"sim": [sys.executable, str(HERE / "agent.py")],
-            "kiro": ["kiro-cli", "acp"], "codex": ["codex-acp"],
-            "claude": ["claude-agent-acp"]}
+ADAPTERS = {
+    "codex": ("codex-acp", "@agentclientprotocol/codex-acp@2.16.1"),
+    "claude": ("claude-agent-acp", "@agentclientprotocol/claude-agent-acp@0.118.1"),
+}
+LOGIN = {"codex": "codex login", "claude": "claude auth login"}
+
+
+def command(mode):
+    if mode == "sim":
+        return [sys.executable, str(HERE / "agent.py")]
+    binary, package = ADAPTERS[mode]
+    installed = shutil.which(binary)
+    if installed:
+        return [installed]
+    npx = shutil.which("npx")
+    if not npx:
+        raise RuntimeError(f"Install Node.js 22+ or {binary} and restart the lab.")
+    return [npx, "--yes", "--ignore-scripts", package]
 
 
 class Bridge:
     def __init__(self, mode="sim", stall=False):
         self.mode, self.stall = mode, stall
-        self.token = secrets.token_urlsafe(32)
-        self.state = dict(mode=mode, status="Connecting", text="", events=[], decisions={}, tools={})
+        self.key = secrets.token_hex(8)
+        self.state = dict(key=self.key, mode=mode, stall=stall, history=[], title="New chat", status="Connecting", text="", events=[], decisions={}, tools={})
         self.pending = {}
         self.screens = set()
         self.next_id = 7
         self.turn = None
         self.session = None
         self.timer = None
+        self.probing = False
 
     def publish(self):
         # Each subscriber only needs the latest complete snapshot.
@@ -62,7 +79,7 @@ class Bridge:
 
     async def start(self, cwd):
         self.proc = await asyncio.create_subprocess_exec(
-            *COMMANDS[self.mode], cwd=cwd, stdin=asyncio.subprocess.PIPE,
+            *command(self.mode), cwd=cwd, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, limit=4*1024*1024)
         self.reader = asyncio.create_task(self.read())
         hello = await self.call(1, "initialize", protocolVersion=1, clientCapabilities={})
@@ -70,6 +87,17 @@ class Bridge:
             raise RuntimeError("Requires ACP v1")
         session = await self.call(2, "session/new", cwd=str(cwd), mcpServers=[])
         self.session = session["sessionId"]
+        if self.mode != "sim":
+            # A handshake can succeed without a valid provider login.
+            self.probing = True
+            try:
+                result = await self.call(3, "session/prompt", sessionId=self.session,
+                    prompt=[{"type": "text", "text": "No tools. Reply with exactly ACP_OK."}])
+                if self.state["text"].strip() != "ACP_OK" or result.get("stopReason") != "end_turn":
+                    raise RuntimeError("Live check did not return ACP_OK. Check model access and quota.")
+            finally:
+                self.probing = False
+                self.state["text"] = ""
         self.state["status"] = "Ready"
         self.publish()
 
@@ -78,7 +106,11 @@ class Bridge:
             self.timer.cancel()
         if hasattr(self, "proc"):
             if self.proc.returncode is None:
-                self.proc.terminate()
+                self.proc.stdin.close()
+                try:
+                    await asyncio.wait_for(self.proc.wait(), 2)
+                except TimeoutError:
+                    self.proc.terminate()
                 try:
                     await asyncio.wait_for(self.proc.wait(), 3)
                 except TimeoutError:
@@ -115,13 +147,19 @@ class Bridge:
                 self.turn = None
                 self.state["decisions"].clear()
                 self.state["status"] = msg.get("result", {}).get("stopReason", "Prompt failed")
+                entry = self.state["history"][-1]
+                entry["result"] = self.state["status"]
+                if "error" in msg:
+                    login = LOGIN.get(self.mode, "restart the lab")
+                    self.state["text"] = f"Prompt failed. Check model access, quota and login ({login})."
+                entry["answer"] = self.state["text"]
                 if self.timer:
                     self.timer.cancel()
             return
-        active = (self.turn is not None and params.get("sessionId") == self.session
+        active = ((self.turn is not None or self.probing) and params.get("sessionId") == self.session
                   and self.state["status"] != "Cancelling")
         if method == "session/request_permission":
-            if not active:
+            if not active or self.probing:
                 self.send(id=ident, result={"outcome": {"outcome": "cancelled"}})
             elif self.stall:
                 self.state["decisions"].clear()
@@ -143,14 +181,17 @@ class Bridge:
             elif kind in ("tool_call", "tool_call_update"):
                 self.state["tools"].setdefault(update["toolCallId"], {}).update(update)
 
-    def run(self):
+    def run(self, prompt=PROMPT):
         if self.turn is not None or self.state["status"].startswith("Disconnected"):
             raise web.HTTPConflict()
+        if not self.state["history"]:
+            self.state["title"] = prompt[:48]
+        self.state["history"].append({"prompt": prompt, "answer": "", "result": ""})
         self.turn = self.next_id
         self.next_id += 1
         self.state.update(status="Running", tools={}, text="")
         self.send(id=self.turn, method="session/prompt", params={"sessionId": self.session,
-                  "prompt": [{"type": "text", "text": PROMPT}]})
+                  "prompt": [{"type": "text", "text": prompt}]})
 
     def decide(self, key, choice):
         # No await between validation and removal: one event loop claims the decision.
@@ -179,33 +220,97 @@ class Bridge:
                 tool["status"] = "cancelled"
 
 
-def app_for(bridge):
+class Workspace:
+    def __init__(self, folder):
+        self.folder = folder
+        self.token = secrets.token_urlsafe(32)
+        self.chats = {}
+        self.screens = set()
+
+    async def create(self, mode="sim", stall=False):
+        if mode not in ("sim", "codex", "claude") or (stall and mode != "sim"):
+            raise web.HTTPBadRequest(text="Unknown agent or exercise.")
+        if len(self.chats) >= 8:
+            raise web.HTTPConflict(text="Close a chat first. Limit: eight sessions.")
+        b = Bridge(mode, stall)
+        self.chats[b.key] = b
+        cwd = self.folder / b.key
+        cwd.mkdir()
+        try:
+            for name in ("register.csv", "weekly.csv"):
+                shutil.copyfile(HERE / "data" / name, cwd / name)
+            await asyncio.wait_for(b.start(cwd), 100)
+        except BaseException as exc:
+            self.chats.pop(b.key, None)
+            await b.close()
+            if not isinstance(exc, Exception):
+                raise
+            if mode == "sim":
+                raise web.HTTPBadGateway(text="Simulator failed. Check terminal output.") from exc
+            detail = str(exc)
+            if "Node.js" in detail:
+                message = detail
+            elif "auth" in detail.lower() or "login" in detail.lower():
+                message = f"Sign-in required. Run {LOGIN[mode]} in a terminal, then retry."
+            else:
+                message = (f"Live check failed. Check Node.js 22+, network, model access and "
+                           f"billing. Run {LOGIN[mode]} and retry. See Setup help.")
+            raise web.HTTPBadGateway(text=message) from exc
+        b.screens = self.screens
+        b.publish()
+        return b
+
+    def snapshot(self):
+        return [b.state for b in self.chats.values() if b.session and not b.probing]
+
+    async def close(self):
+        await asyncio.gather(*(b.close() for b in self.chats.values()))
+
+
+def app_for(workspace):
     @web.middleware
     async def auth(request, handler):
         if request.host not in ("127.0.0.1:8765", "localhost:8765"):
             raise web.HTTPForbidden()
-        if request.path not in ("/", "/events") and request.headers.get("Authorization") != "Bearer " + bridge.token:
+        if request.path not in ("/", "/events") and request.headers.get("Authorization") != "Bearer " + workspace.token:
             raise web.HTTPUnauthorized()
         return await handler(request)
 
-    app = web.Application(middlewares=[auth])
+    app = web.Application(middlewares=[auth], client_max_size=64000)
 
     async def home(request):
         return web.FileResponse(HERE / "index.html")
 
     async def api(request):
         action = request.match_info["action"]
+        body = await request.json()
+        if action == "new":
+            if body.get("mode") != "sim" and body.get("confirm") is not True:
+                raise web.HTTPBadRequest(text="Live agent requires confirmation.")
+            chat = await workspace.create(body.get("mode"), body.get("stall", False))
+            return web.json_response({"key": chat.key})
+        b = workspace.chats.get(body.get("key"))
+        if not b or not b.session or b.probing:
+            raise web.HTTPConflict(text="Session unavailable.")
         if action == "run":
-            bridge.run()
+            text = body.get("prompt", "")
+            if not isinstance(text, str) or not 1 <= len(text.strip()) <= 8000:
+                raise web.HTTPBadRequest(text="Enter 1–8000 characters.")
+            b.run(text.strip())
         elif action == "cancel":
-            bridge.cancel()
+            b.cancel()
+        elif action == "close":
+            if b.turn is not None:
+                raise web.HTTPConflict(text="Stop the active turn first.")
+            del workspace.chats[b.key]
+            b.publish()
+            await b.close()
         else:
-            body = await request.json()
-            bridge.decide(body.get("key", ""), body.get("choice"))
-        return web.json_response(bridge.state)
+            b.decide(body.get("decision", ""), body.get("choice"))
+        return web.json_response({"ok": True})
 
     async def snapshot(request):
-        return web.json_response(bridge.state)
+        return web.json_response(workspace.snapshot())
 
     async def events(request):
         if request.headers.get("Origin") != "http://" + request.host:
@@ -214,13 +319,13 @@ def app_for(bridge):
         await ws.prepare(request)
         queue = asyncio.Queue(maxsize=1)
         try:
-            if await ws.receive_str(timeout=5) != bridge.token:
+            if await ws.receive_str(timeout=5) != workspace.token:
                 await ws.close(code=1008)
                 return ws
-            bridge.screens.add(queue)
+            workspace.screens.add(queue)
             async def snapshots():
                 while True:
-                    await ws.send_json(bridge.state)
+                    await ws.send_json(workspace.snapshot())
                     await queue.get()
             sender = asyncio.create_task(snapshots())
             try:
@@ -230,42 +335,39 @@ def app_for(bridge):
                 sender.cancel()
                 await asyncio.gather(sender, return_exceptions=True)
         finally:
-            bridge.screens.discard(queue)
+            workspace.screens.discard(queue)
         return ws
 
     app.router.add_get("/", home)
     app.router.add_get("/events", events)
-    app.router.add_get("/session", snapshot)
-    app.router.add_post("/{action:run|cancel|decide}", api)
+    app.router.add_get("/sessions", snapshot)
+    app.router.add_post("/{action:new|run|cancel|decide|close}", api)
     return app
 
 
 async def main(args):
-    bridge = Bridge(args.agent, args.stall)
-    runner = web.AppRunner(app_for(bridge))
     with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp).resolve()
-        for name in ("register.csv", "weekly.csv"):
-            shutil.copyfile(HERE / "data" / name, folder / name)
+        workspace = Workspace(Path(tmp).resolve())
+        runner = web.AppRunner(app_for(workspace), shutdown_timeout=1)
         try:
-            await bridge.start(folder)
+            await workspace.create(stall=args.stall)
             await runner.setup()
             await web.TCPSite(runner, "127.0.0.1", 8765).start()
-            print("Private link: http://127.0.0.1:8765/#" + bridge.token, flush=True)
+            url = "http://127.0.0.1:8765/#" + workspace.token
+            print("Private link: " + url, flush=True)
+            if not args.no_browser:
+                await asyncio.to_thread(webbrowser.open, url)
             await asyncio.Event().wait()
         finally:
             await runner.cleanup()
-            await bridge.close()
+            await workspace.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--agent", choices=COMMANDS, default="sim")
+    parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--stall", action="store_true")
-    args = parser.parse_args()
-    if args.stall and args.agent != "sim":
-        parser.error("--stall is simulator-only")
     try:
-        asyncio.run(main(args))
+        asyncio.run(main(parser.parse_args()))
     except KeyboardInterrupt:
         pass

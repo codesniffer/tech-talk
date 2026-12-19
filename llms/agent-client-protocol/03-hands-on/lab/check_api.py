@@ -1,25 +1,45 @@
+"""Integration test using a temporary loopback port and two simulator sessions."""
 import asyncio
-from aiohttp.test_utils import TestClient, TestServer
-from bridge import Bridge, app_for, HERE
+from pathlib import Path
+import tempfile
 
-async def test():
-    b=Bridge()
-    await b.start(HERE/'data')
+from aiohttp.test_utils import TestClient, TestServer
+from bridge import Workspace, app_for
+
+
+async def test(folder):
+    workspace = Workspace(folder)
     try:
-        async with TestClient(TestServer(app_for(b))) as c:
-            h={'Host':'127.0.0.1:8765'}
-            assert (await c.get('/session',headers=h)).status==401
-            h['Authorization']='Bearer '+b.token
-            assert (await c.post('/run',headers=h)).status==200
+        first = await workspace.create()
+        async with TestClient(TestServer(app_for(workspace))) as client:
+            headers = {"Host": "127.0.0.1:8765"}
+            assert (await client.get("/sessions", headers=headers)).status == 401
+            headers["Authorization"] = "Bearer " + workspace.token
+
+            async def post(action, **data):
+                return await client.post("/" + action, headers=headers, json=data)
+
+            assert (await post("new", mode="codex")).status == 400
+            second = (await (await post("new", mode="sim")).json())["key"]
+            assert (await post("run", key=first.key, prompt="Compare the reports")).status == 200
             for _ in range(100):
-                data=await (await c.get('/session',headers=h)).json()
-                if data['decisions']: break
+                data = await (await client.get("/sessions", headers=headers)).json()
+                if data[0]["decisions"]:
+                    break
                 await asyncio.sleep(.01)
-            key=next(iter(data['decisions']))
-            responses=await asyncio.gather(*(c.post('/decide',headers=h,json=dict(key=key,choice=v)) for v in ('once','no')))
-            assert sorted(r.status for r in responses)==[200,409]
-            assert b.state['events'].count('→ response #91')==1
-            print('Passed: 401 without auth; racing replies 200 and 409')
+            assert len(data) == 2 and not data[1]["history"]
+            decision = next(iter(data[0]["decisions"]))
+            assert (await post("decide", key=second, decision=decision, choice="once")).status == 409
+            results = await asyncio.gather(*(post("decide", key=first.key, decision=decision,
+                                                  choice=v) for v in ("once", "no")))
+            assert sorted(r.status for r in results) == [200, 409]
+            assert first.state["events"].count("→ response #91") == 1
+            assert (await post("close", key=second)).status == 200
+            print("Passed: authentication, confirmation, chat isolation and competing replies")
     finally:
-        await b.close()
-asyncio.run(test())
+        await workspace.close()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        asyncio.run(test(Path(folder)))

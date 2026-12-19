@@ -3,10 +3,12 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
+import sys
 
 from aiohttp import web
 
-from bridge import Bridge, HERE
+from bridge import Bridge, HERE, Workspace
 
 
 class Lab(unittest.IsolatedAsyncioTestCase):
@@ -77,6 +79,36 @@ class Lab(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.b.turn, 7)
         await self.wait("cancelled")
         self.assertFalse(self.state["decisions"])
+
+
+class LiveGate(unittest.IsolatedAsyncioTestCase):
+    async def test_handshake_alone_is_not_enough(self):
+        # A stand-in checks the gate without using a provider or a real credential.
+        script = """
+import json, sys
+for line in sys.stdin:
+    m = json.loads(line)
+    i = m["id"]
+    if i == 3:
+        print(json.dumps({"jsonrpc":"2.0","method":"session/update","params":{
+            "sessionId":"demo","update":{"sessionUpdate":"agent_message_chunk",
+            "content":{"type":"text","text":sys.argv[1]}}}}), flush=True)
+    print(json.dumps({"jsonrpc":"2.0","id":i,"result":{
+        1:{"protocolVersion":1},2:{"sessionId":"demo"},3:{"stopReason":"end_turn"}}[i]}), flush=True)
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            w = Workspace(Path(folder))
+            try:
+                with patch("bridge.command", return_value=[sys.executable, "-c", script, "Sign in"]):
+                    with self.assertRaises(web.HTTPBadGateway):
+                        await w.create("claude")
+                self.assertFalse(w.snapshot())
+                with patch("bridge.command", return_value=[sys.executable, "-c", script, "ACP_OK"]):
+                    chat = await w.create("codex")
+                self.assertEqual(chat.state["status"], "Ready")
+                self.assertEqual(chat.state["text"], "")
+            finally:
+                await w.close()
 
 
 if __name__ == "__main__":

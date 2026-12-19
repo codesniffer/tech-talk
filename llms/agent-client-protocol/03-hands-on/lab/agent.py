@@ -51,6 +51,7 @@ def main():
             send(id=ident, result={"sessionId": "s-friday"})
         elif method == "session/prompt":
             turn = ident
+            question = msg["params"]["prompt"][0]["text"].lower()
             permission += 1
             tool = {"toolCallId": f"cmp-{permission-90}", "title": "Read register.csv and weekly.csv"}
             update("tool_call", **tool, kind="read", status="pending")
@@ -65,6 +66,10 @@ def main():
             choice = msg["result"]["outcome"]
             allowed = choice == {"outcome": "selected", "optionId": "once"}
             text = compare() if allowed else "Read declined. No files opened."
+            if allowed and "west" in question:
+                text += "\nWest and North each use 1042. Match on vendor and invoice together."
+            if allowed and "test" in question:
+                text += "\nTest the sample: count North once, keep West, and expect $48,000 including South."
             update("tool_call_update", toolCallId=tool["toolCallId"],
                    status="completed" if allowed else "failed")
             update("agent_message_chunk", content={"type": "text", "text": text})
