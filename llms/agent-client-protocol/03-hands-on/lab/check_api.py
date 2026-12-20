@@ -21,7 +21,7 @@ async def test(folder):
 
             assert (await post("new", mode="codex")).status == 400
             second = (await (await post("new", mode="sim")).json())["key"]
-            assert (await post("run", key=first.key, prompt="Compare the reports")).status == 200
+            assert (await post("run", key=first.key, prompt="Plan the weekend")).status == 200
             for _ in range(100):
                 data = await (await client.get("/sessions", headers=headers)).json()
                 if data[0]["decisions"]:
@@ -29,9 +29,9 @@ async def test(folder):
                 await asyncio.sleep(.01)
             assert len(data) == 2 and not data[1]["history"]
             decision = next(iter(data[0]["decisions"]))
-            assert (await post("decide", key=second, decision=decision, choice="once")).status == 409
+            assert (await post("decide", key=second, decision=decision, choice="allow-once")).status == 409
             results = await asyncio.gather(*(post("decide", key=first.key, decision=decision,
-                                                  choice=v) for v in ("once", "no")))
+                                                  choice=v) for v in ("allow-once", "reject-once")))
             assert sorted(r.status for r in results) == [200, 409]
             assert first.state["events"].count("→ response #91") == 1
             assert (await post("close", key=second)).status == 200

@@ -50,15 +50,15 @@ body{display:block}nav{display:none;position:fixed;inset:0 14% 0 0;z-index:2;box
 <main>
 <header><button id="menu">☰ Chats</button><b id="name">ACP chat</b><span id="status" class="grow">Connecting</span><button id="phone" hidden>Connect phone</button><button id="advanced">Inspect ACP</button></header>
 <div id="scroll"><div class="wrap">
-<section id="intro" class="intro"><small>BEGINNER · FRIDAY REPORT</small>
-<h1>Where did the extra $6,000 come from?</h1>
-<p>Two reports disagree. Ask the agent to compare them, review its request, then check the answer.</p>
-<div class="row"><button id="compare">Compare the reports ↘</button><button id="west">Why keep West’s invoice?</button></div>
+<section id="intro" class="intro"><small>BEGINNER · DHAKA WEEKEND</small>
+<h1>Plan a weekend in Dhaka</h1>
+<p>Ask the agent to plan three days from your saved places. It will ask before it saves the plan.</p>
+<div class="row"><button id="plan">Plan the weekend ↘</button><button id="swap">Swap day 2 and day 3</button></div>
 </section>
 <div id="history"></div><div id="tools" class="hint"></div><div id="choices"></div><div id="reply"></div>
 </div></div>
 <footer><div id="notice" role="alert"></div>
-<form><textarea rows="2" maxlength="8000" placeholder="Ask about the Friday report…" aria-label="Message"></textarea>
+<form><textarea rows="2" maxlength="8000" placeholder="Ask about the Dhaka trip…" aria-label="Message"></textarea>
 <div class="row"><span class="grow hint" id="mode"></span><button type="button" id="stop" hidden>Stop</button><button class="primary" id="send" disabled>Send ↑</button></div></form></footer>
 </main>
 <dialog id="picker"><h2>Start a new chat</h2>
@@ -66,7 +66,7 @@ body{display:block}nav{display:none;position:fixed;inset:0 14% 0 0;z-index:2;box
 <p id="about"></p><div id="error" role="alert"></div>
 <div class="row"><button class="primary" id="start">Create chat</button><button class="dismiss">Back</button><button id="guide">Setup help</button></div></dialog>
 <dialog id="guidebox"><button class="dismiss">Back</button><h2>Setup &amp; troubleshooting</h2>
-<p><b>First run</b> · Start in Simulator. Select a sample question, send it, then approve the file read. No AI account is used.</p>
+<p><b>First run</b> · Start in Simulator. Select a sample question, send it, then approve saving the plan. No AI account is used.</p>
 <p><b>Live agents</b> · Install Node.js 22+ and your provider CLI. Run <code>codex login</code> or <code>claude auth login</code> in the host terminal. Return to New chat and retry. Never paste a key in chat.</p>
 <p><b>Connection failed?</b> Check your network, subscription and model access. Restart the lab after changing PATH. Live agents need a successful test reply.</p>
 <p><b>Missing chat?</b> Reopen the current terminal link. Sessions last until you close them or stop the server.</p>
@@ -159,7 +159,7 @@ document.querySelectorAll(".dismiss").forEach(b=>b.onclick=()=>b.closest("dialog
 $("agent").onchange=()=>{
  const m=$("agent").value,live=["codex","claude"].includes(m)
  $("error").textContent=""
- $("about").textContent=live?"Uses your signed-in account. May download the pinned ACP adapter via npx, launch an agent with host access and send a short ACP_OK check. Provider charges may apply. Use only a restricted test environment.":m==="stall"?"The simulator withholds an approval for four seconds, then cancels.":"A scripted invoice comparison. Try the sample prompts. No cloud or paid account."
+ $("about").textContent=live?"Uses your signed-in account. May download the pinned ACP adapter via npx, launch an agent with host access and send a short ACP_OK check. Provider charges may apply. Use only a restricted test environment.":m==="stall"?"The simulator withholds an approval for four seconds, then cancels.":"A scripted trip planner that reads your saved places. Try the sample prompts. No cloud or paid account."
  $("start").textContent=live?"Connect & verify":"Create chat"
 }
 $("new").onclick=()=>{$("agent").value="sim";$("agent").onchange();$("picker").showModal()}
@@ -173,8 +173,8 @@ $("start").onclick=async()=>{
 }
 $("closeChat").onclick=()=>{if(confirm("End this session and remove its history on all screens?"))act("close")}
 $("stop").onclick=()=>act("cancel")
-$("compare").onclick=()=>{input.value="Compare weekly.csv and register.csv by vendor and invoice. Explain the gap. Leave both files unchanged.";input.focus()}
-$("west").onclick=()=>{input.value="Why should we keep West’s invoice 1042? Compare the two CSV files.";input.focus()}
+$("plan").onclick=()=>{input.value="Plan a weekend in Dhaka from saved-places.csv, one area per day. Save it as dhaka-plan.docx.";input.focus()}
+$("swap").onclick=()=>{input.value="Plan the weekend again, and swap day 2 and day 3. Save it as dhaka-plan.docx.";input.focus()}
 one("form").onsubmit=async e=>{e.preventDefault();const prompt=input.value.trim();if(!prompt||$("send").disabled)return
  input.value="";$("send").disabled=true;const old=key
  if(!await act("run",{prompt})&&old===key){input.value=prompt;render()}}

@@ -22,8 +22,8 @@ Follow Maya's Dhaka trip plan through 11 messages. See why her phone stayed sile
 
 [Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/04-turn.png)
 
-## [Part 3 — Build an ACP Bridge You Can Answer From Your Phone](03-hands-on/README.md)
+## [Part 3 — Build an ACP Relay You Can Answer From Your Phone](03-hands-on/README.md)
 
 **Hands-on · 30–45 minutes · Python 3.11+**
 
-[Open the lab](03-hands-on/lab/README.md) to reproduce a stalled prompt, answer from a second screen and test conflicting approvals. A simulator runs without a provider account. A live-agent exercise is optional.
+[Open the lab](03-hands-on/lab/README.md) to reproduce the silent phone, answer from a second screen and test two screens answering at once. A simulator runs without a provider account. A live-agent exercise is optional.

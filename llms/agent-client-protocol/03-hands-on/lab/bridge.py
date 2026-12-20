@@ -1,4 +1,4 @@
-"""One local user, separate live sessions, many screens. Python 3.11+."""
+"""The relay: one local user, separate live sessions, many screens. Python 3.11+."""
 import argparse
 import asyncio
 import json
@@ -13,8 +13,8 @@ from aiohttp import web
 from pairing import Pairing, matches
 
 HERE = Path(__file__).resolve().parent
-PROMPT = ("Compare weekly.csv and register.csv by vendor and invoice. Report totals, "
-          "duplicates and conflicting amounts. Leave files unchanged.")
+PROMPT = ("Plan a weekend in Dhaka from saved-places.csv, one area per day. "
+          "Save it as dhaka-plan.docx.")
 ADAPTERS = {
     "codex": ("codex-acp", "@agentclientprotocol/codex-acp@2.16.1"),
     "claude": ("claude-agent-acp", "@agentclientprotocol/claude-agent-acp@0.118.1"),
@@ -131,7 +131,7 @@ class Bridge:
                 if not future.done():
                     future.set_exception(RuntimeError("Agent disconnected"))
             self.state["decisions"].clear()
-            self.state["status"] = "Disconnected · restart bridge"
+            self.state["status"] = "Disconnected · restart the lab"
             self.turn = None
             self.publish()
 
@@ -238,7 +238,7 @@ class Workspace:
         cwd = self.folder / b.key
         cwd.mkdir()
         try:
-            for name in ("register.csv", "weekly.csv"):
+            for name in ("saved-places.csv",):
                 shutil.copyfile(HERE / "data" / name, cwd / name)
             await asyncio.wait_for(b.start(cwd), 100)
         except BaseException as exc:
