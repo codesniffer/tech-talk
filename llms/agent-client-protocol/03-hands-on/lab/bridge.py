@@ -94,7 +94,8 @@ class Bridge:
             try:
                 result = await self.call(3, "session/prompt", sessionId=self.session,
                     prompt=[{"type": "text", "text": "No tools. Reply with exactly ACP_OK."}])
-                if self.state["text"].strip() != "ACP_OK" or result.get("stopReason") != "end_turn":
+                # Some agents print a notice (for example a model fallback) before the reply.
+                if not self.state["text"].strip().endswith("ACP_OK") or result.get("stopReason") != "end_turn":
                     raise RuntimeError("Live check did not return ACP_OK. Check model access and quota.")
             finally:
                 self.probing = False
