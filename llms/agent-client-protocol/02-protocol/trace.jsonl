@@ -1,11 +1,11 @@
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}
 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"authMethods":[]}}
-{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/work/friday","mcpServers":[]}}
-{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s-friday"}}
-{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{"sessionId":"s-friday","prompt":[{"type":"text","text":"Explain the $6,000 gap. Leave the files unchanged."}]}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-friday","update":{"sessionUpdate":"tool_call","toolCallId":"cmp-1","title":"Read register.csv and weekly.csv","kind":"read","status":"pending"}}}
-{"jsonrpc":"2.0","id":91,"method":"session/request_permission","params":{"sessionId":"s-friday","toolCall":{"toolCallId":"cmp-1","title":"Read register.csv and weekly.csv"},"options":[{"optionId":"once","name":"Allow once","kind":"allow_once"},{"optionId":"no","name":"Reject","kind":"reject_once"}]}}
-{"jsonrpc":"2.0","id":91,"result":{"outcome":{"outcome":"selected","optionId":"once"}}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-friday","update":{"sessionUpdate":"tool_call_update","toolCallId":"cmp-1","status":"completed"}}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-friday","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"The report counts North invoice 1042 twice, adding $6,000."}}}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/work/dhaka-trip","mcpServers":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s-dhaka"}}
+{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{"sessionId":"s-dhaka","prompt":[{"type":"text","text":"Plan a weekend in Dhaka from my saved places. Save it as dhaka-plan.docx."}]}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"tool_call","toolCallId":"save-1","title":"Save dhaka-plan.docx","kind":"edit","status":"pending"}}}
+{"jsonrpc":"2.0","id":91,"method":"session/request_permission","params":{"sessionId":"s-dhaka","toolCall":{"toolCallId":"save-1","title":"Save dhaka-plan.docx"},"options":[{"optionId":"allow-once","name":"Allow once","kind":"allow_once"},{"optionId":"reject-once","name":"Reject","kind":"reject_once"}]}}
+{"jsonrpc":"2.0","id":91,"result":{"outcome":{"outcome":"selected","optionId":"allow-once"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"tool_call_update","toolCallId":"save-1","status":"completed"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Day 1: Old Dhaka, Lalbagh Fort and a biryani lunch. Saved to dhaka-plan.docx."}}}}
 {"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn"}}
