@@ -27,3 +27,15 @@ Follow Maya's Dhaka trip plan through 11 messages. See why her phone stayed sile
 **Hands-on · 30–45 minutes · Python 3.11+**
 
 [Open the lab](03-hands-on/lab/README.md) to reproduce the silent phone, answer from a second screen and test two screens answering at once. A simulator runs without a provider account. A live-agent exercise is optional.
+
+## [Part 4 — How the ACP Lab Is Built](04-design/README.md)
+
+**Design notes · 15 min · 4 figures**
+
+The high-level and low-level design of the Part 3 lab: the desktop and phone browsers, the Python relay, the agents behind it and the files they write.
+
+- [The lab at a glance](04-design/diagrams/01-system.png)
+- [Inside the Python relay](04-design/diagrams/02-relay.png)
+- [One turn with an approval](04-design/diagrams/03-turn.png)
+- [Pairing a phone](04-design/diagrams/04-pairing.png)
+

@@ -117,6 +117,10 @@ for line in sys.stdin:
                     chat = await w.create("codex")
                 self.assertEqual(chat.state["status"], "Ready")
                 self.assertEqual(chat.state["text"], "")
+                # Some agents print a notice before the reply.
+                with patch("bridge.command", return_value=[sys.executable, "-c", script, "Note: model fallback.\nACP_OK"]):
+                    chat = await w.create("claude")
+                self.assertEqual(chat.state["status"], "Ready")
             finally:
                 await w.close()
 
