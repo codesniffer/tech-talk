@@ -47,6 +47,14 @@ Install [Node.js 22+](https://nodejs.org/) for automatic adapter downloads via n
 
 Never enter a password or API key in the dashboard. Authentication belongs in the provider’s own login flow.
 
+**No separate API key is needed.** Each adapter reuses the login of its CLI. One exception: if your `claude` command reaches the model through Amazon Bedrock (or another cloud provider) instead of a Claude account, the adapter can't tell. It reports "not logged in" even though `claude` works. Start the lab with the same provider settings that `claude` uses, for example:
+
+```bash
+CLAUDE_CODE_USE_BEDROCK=1 AWS_REGION=us-west-2 python bridge.py
+```
+
+`claude auth status` shows which method your CLI uses. Use the region your setup expects.
+
 ## Advanced
 
 ### Reproduce the stall

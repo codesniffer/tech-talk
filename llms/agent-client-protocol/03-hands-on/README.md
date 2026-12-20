@@ -140,6 +140,28 @@ If you have both accounts, open a separate conversation for each. This is the dr
 
 Switch between the sessions while the agents work. Does each one ask before it saves? Does each produce a real Word file, or something else with that name? Open the files and compare. Then ask a follow-up in one chat and confirm that the other conversation knows nothing about it.
 
+### What we saw with real agents
+
+We sent that exact prompt to both agents through this lab. Your run will differ, because agents choose their own steps.
+
+**Codex** read the CSV, wrote a small script and produced a real `.docx` file. It planned two days: Old Dhaka on Saturday (rows 2–5) and Shahbag on Sunday (rows 6–7). It left out Gulshan (rows 8–9) and said so.
+
+![Codex answers in the lab chat. It lists the rows it used and says rows 8 to 9 were left out. Below the answer is a list of the shell commands it ran.](images/live-codex.png)
+
+No approval card appeared. Open **Inspect ACP** and you can see why: the log holds only `session/update` messages (tool calls, thoughts and text) and the final response. There is no `session/request_permission`. Codex already had write access to its folder, so it never asked.
+
+![The ACP message log for the Codex chat. Every line is a session/update from the agent. None is a permission request.](images/live-codex-acp.png)
+
+**Claude Code** also wrote a real `.docx` and also chose two days and dropped Gulshan. It explained the choice and pointed out that the `closed_on` column is empty, so it couldn't plan around closing days. It never asked for approval either. Its tool list shows something worth noticing: it ran `pip3 install python-docx` on the host to get a library it wanted. Nothing in ACP required it to ask first.
+
+![Claude Code answers in the lab chat. It shows a table of rows 2 to 7 with the day each one goes on, and says rows 8 to 9 are unused.](images/live-claude.png)
+
+Three lessons from these runs:
+
+- **A missing approval card is not a bug in the relay.** The agent decides when to send `session/request_permission`. Inspect the log before you assume a stall.
+- **Read the file, not just the reply.** Both agents said "weekend" meant two days, although the simulator plans three. Both answers were reasonable, and both were different from what you might expect.
+- **"No approval" can mean more than a saved file.** An agent with shell access can install software or change files outside its folder. That's why the setup guide asks for a restricted environment.
+
 ## What you built
 
 You started with a phone that never buzzed. You ended with a working relay that keeps a conversation alive when a screen disappears, handles a question in the middle of a turn, and ignores a late answer.
