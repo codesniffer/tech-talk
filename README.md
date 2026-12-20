@@ -8,7 +8,7 @@ How do AI tools work, and how can you check their answers? TechTalk explores the
 
 Start with a weekend trip to Dhaka, then follow the protocol messages behind a phone approval. In Part 3, run the [Python lab](llms/agent-client-protocol/03-hands-on/lab/README.md) and answer the request from a second screen.
 
-[Explore the eight figures in Part 2](llms/agent-client-protocol/02-protocol/README.md) · [Inspect the 11-message trace](llms/agent-client-protocol/02-protocol/trace.jsonl)
+[Explore the seven figures in Part 2](llms/agent-client-protocol/02-protocol/README.md) · [Inspect the 11-message trace](llms/agent-client-protocol/02-protocol/trace.jsonl)
 
 ## Start here
 

@@ -16,11 +16,11 @@ This series explores how applications exchange messages with AI agents. Read in 
 
 ## [Part 2 — What Really Happens When You Talk to an AI Agent?](02-protocol/README.md)
 
-**Advanced · 15–18 min · 8 figures**
+**Intermediate · 12 min · 7 figures · Optional technical boxes**
 
-Design one dashboard for Kiro CLI, Codex, and Claude Code. Follow the invoice investigation through 11 messages and discover why a phone approval can stall a working agent.
+Follow Maya's Dhaka trip plan through 11 messages. See why her phone stayed silent, how a relay fixes it, what happens when two screens answer the same question, and how switching agents works.
 
-[Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/turn.png)
+[Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/04-turn.png)
 
 ## [Part 3 — Build an ACP Bridge You Can Answer From Your Phone](03-hands-on/README.md)
 
