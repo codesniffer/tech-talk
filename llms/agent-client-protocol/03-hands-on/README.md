@@ -1,6 +1,6 @@
 # Build an ACP Relay You Can Answer From Your Phone
 
-**Part 3 of 3 · Hands-on lab · Allow 30–45 minutes**
+**Part 3 of 4 · Hands-on lab · Allow 30–45 minutes**
 
 [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
 
@@ -172,4 +172,6 @@ If the question is waiting for you, you know exactly where it lived.
 
 ---
 
-[Open the lab](lab/README.md) · [Review the protocol](../02-protocol/README.md) · [Browse the series](../README.md)
+Want to know how the relay works inside? [Part 4](../04-design/README.md) walks through its design, piece by piece.
+
+[Open the lab](lab/README.md) · [Part 4 · How the lab is built](../04-design/README.md) · [Browse the series](../README.md)
