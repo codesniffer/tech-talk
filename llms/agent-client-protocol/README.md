@@ -4,15 +4,15 @@
 
 This series explores how applications exchange messages with AI agents. Read in order or jump directly to a topic.
 
-## [Part 1 — Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](01-bridge/README.md)
+## [Part 1 — One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP](01-bridge/README.md)
 
-**13–15 min · Beginner**
+**11 min · Beginner · 10 figures**
 
-- [Understand ACP messages](01-bridge/README.md#what-is-acp)
-- [Compare direct ACP with a bridge](01-bridge/diagrams/compare.png)
-- [Explore the bridge diagram](01-bridge/diagrams/architecture.png)
-- [See how an engineer tests a fix](01-bridge/README.md#how-an-engineer-would-fix-the-bug)
-- [Follow an ACP conversation](01-bridge/README.md#what-does-an-acp-conversation-look-like)
+- [Why an AI that acts needs shared rules](01-bridge/README.md#the-moment-that-changes-everything)
+- [Like a travel adapter, for software](01-bridge/diagrams/05-socket-analogy.png)
+- [Pick the agent from a list](01-bridge/diagrams/06-dropdown.png)
+- [One trip across three screens](01-bridge/README.md#one-trip-three-screens)
+- [The question that never arrives](01-bridge/diagrams/10-both-waiting.png)
 
 ## [Part 2 — What Really Happens When You Talk to an AI Agent?](02-protocol/README.md)
 

@@ -4,43 +4,46 @@ How do AI tools work, and how can you check their answers? TechTalk explores the
 
 ## Agent Client Protocol series
 
-[Part 1 · The $6,000 discrepancy](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Lab outline](llms/agent-client-protocol/03-hands-on/lab/README.md)
+[Part 1 · One trip, three screens](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Lab outline](llms/agent-client-protocol/03-hands-on/lab/README.md)
 
-Start with the reporting puzzle, then follow the protocol messages behind a phone approval. Part 3 is in planning.
+Start with a weekend trip to Dhaka, then follow the protocol messages behind a phone approval. Part 3 is in planning.
 
 [Explore the eight figures in Part 2](llms/agent-client-protocol/02-protocol/README.md) · [Inspect the 11-message trace](llms/agent-client-protocol/02-protocol/trace.jsonl)
 
 ## Start here
 
-### [Part 1 · Why Is the Report Off by $6,000? A Beginner’s Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
+### [Part 1 · One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
 
-**13–15 min · 7 figures · No coding experience required**
+**11 min · 10 figures · No coding experience required**
 
-A finance register and a project report disagree. Follow the investigation from a browser to a phone, see why the same problem comes up in flood monitoring, and learn how a developer catches the bug.
+Plan a weekend in Dhaka with an AI agent. See why an agent that acts needs shared message rules, how one conversation can follow you from laptop to phone, and how to switch agents from a list.
 
 [Read the full article](llms/agent-client-protocol/01-bridge/README.md) · [Browse all LLM series](llms/) · [Agent Client Protocol reading order](llms/agent-client-protocol/)
 
 ## Jump to a question
 
-- [What is the Agent Client Protocol?](llms/agent-client-protocol/01-bridge/README.md#what-is-acp)
-- [Why do the invoice totals disagree?](llms/agent-client-protocol/01-bridge/README.md#which-invoice-belongs-in-the-report)
-- [How does this apply to flood monitoring and project management?](llms/agent-client-protocol/01-bridge/README.md#what-changes-in-other-fields)
-- [How would an engineer fix the bug?](llms/agent-client-protocol/01-bridge/README.md#how-an-engineer-would-fix-the-bug)
-- [What does an ACP conversation look like?](llms/agent-client-protocol/01-bridge/README.md#what-does-an-acp-conversation-look-like)
-- [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#how-the-same-task-reaches-your-phone)
-- [Where can the bridge run?](llms/agent-client-protocol/01-bridge/README.md#where-can-the-bridge-run)
-- [Can I resume my session?](llms/agent-client-protocol/01-bridge/README.md#what-does-resume-really-mean)
-- [Quick reference for ACP terms](llms/agent-client-protocol/01-bridge/README.md#a-quick-reference)
+- [What changes when the chat box gets hands?](llms/agent-client-protocol/01-bridge/README.md#what-if-the-assistant-had-hands)
+- [Why does "May I save this?" need its own message?](llms/agent-client-protocol/01-bridge/README.md#the-moment-that-changes-everything)
+- [Why do apps and agents need shared labels?](llms/agent-client-protocol/01-bridge/README.md#why-one-set-of-labels-matters)
+- [What if an agent doesn't speak ACP yet?](llms/agent-client-protocol/01-bridge/README.md#what-if-an-agent-doesnt-speak-acp-yet)
+- [Can I ask the same question to a different agent?](llms/agent-client-protocol/01-bridge/README.md#same-question-different-agent)
+- [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#one-trip-three-screens)
+- [Where does the AI model live?](llms/agent-client-protocol/01-bridge/README.md#where-does-the-ai-model-live)
+- [Why can an approval never arrive?](llms/agent-client-protocol/01-bridge/README.md#the-trap-waiting-in-part-2)
+- [Quick reference for ACP terms](llms/agent-client-protocol/01-bridge/README.md#a-quick-glossary)
 
 ## Visual guide
 
-1. [The $6,000 gap](llms/agent-client-protocol/01-bridge/diagrams/gap.png)
-2. [From the client to the agent and cloud model](llms/agent-client-protocol/01-bridge/diagrams/roles.png)
-3. [A conversation with a permission request](llms/agent-client-protocol/01-bridge/diagrams/approval.png)
-4. [Which invoice is a duplicate?](llms/agent-client-protocol/01-bridge/diagrams/rows.png)
-5. [Three ways to calculate the total](llms/agent-client-protocol/01-bridge/diagrams/test.png)
-6. [Direct ACP and the optional bridge](llms/agent-client-protocol/01-bridge/diagrams/compare.png)
-7. [Three devices, a team server, and cloud services](llms/agent-client-protocol/01-bridge/diagrams/architecture.png)
+1. [You are the courier](llms/agent-client-protocol/01-bridge/diagrams/01-courier.png)
+2. [Who does what?](llms/agent-client-protocol/01-bridge/diagrams/02-roles.png)
+3. [A question in the middle of the job](llms/agent-client-protocol/01-bridge/diagrams/03-approval.png)
+4. [Nine ways to connect](llms/agent-client-protocol/01-bridge/diagrams/04-pairings.png)
+5. [Like a travel adapter, for software](llms/agent-client-protocol/01-bridge/diagrams/05-socket-analogy.png)
+6. [Pick the agent from a list](llms/agent-client-protocol/01-bridge/diagrams/06-dropdown.png)
+7. [One trip across three screens](llms/agent-client-protocol/01-bridge/diagrams/07-journey.png)
+8. [Who speaks ACP?](llms/agent-client-protocol/01-bridge/diagrams/08-who-speaks-acp.png)
+9. [Two separate connections](llms/agent-client-protocol/01-bridge/diagrams/09-model-hop.png)
+10. [The question that never arrives](llms/agent-client-protocol/01-bridge/diagrams/10-both-waiting.png)
 
 ## How to navigate TechTalk
 

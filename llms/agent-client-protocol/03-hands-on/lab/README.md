@@ -2,7 +2,7 @@
 
 **Lab plan** · The article and runnable files are upcoming.
 
-[Part 1 · The reporting puzzle](../../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../../02-protocol/README.md) | [Series](../../README.md)
+[Part 1 · One trip, three screens](../../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../../02-protocol/README.md) | [Series](../../README.md)
 
 ## The goal
 

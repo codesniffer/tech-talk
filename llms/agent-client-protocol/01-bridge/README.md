@@ -1,287 +1,229 @@
-# Why Is the Report Off by $6,000? A Beginner’s Guide to ACP
+# One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP
 
-**Part 1 of 3** · [Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Lab outline](../03-hands-on/lab/README.md)
+**Part 1 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Lab outline](../03-hands-on/lab/README.md)
 
-*Start with two reports that disagree. Follow the evidence to a software bug, then see how you could carry the same investigation from your desk to your phone.*
+**11 min · 10 figures · No coding experience required**
 
-It’s Friday morning. You’re about to present the weekly project update. The finance team’s invoice register says $48,000. Your project report says $54,000.
+*You already use ChatGPT or Claude. This article explains what changes when the AI stops talking and starts doing, why that needs a shared set of rules, and why those rules let you start a job on your laptop, approve it from your phone, and pick a different AI to try again.*
 
-Someone in the meeting will ask where the extra $6,000 went. What would you check first?
+## Maya wants a weekend in Dhaka, Bangladesh
 
-![The weekly report is $6,000 higher than the $48,000 invoice register.](diagrams/gap.png)
+Maya has three free days next month. She opens ChatGPT and types:
 
-You could start by checking the dates. Maybe one report includes Friday and the other stops on Thursday. You could check whether both totals include tax. Or you could look for an invoice that got counted twice.
+> Plan a weekend in Dhaka, Bangladesh. I like food, history and old neighborhoods.
 
-You ask a colleague to investigate. You’d probably tell them which files to use, what to look for, and when to stop.
+The answer is good. It suggests a day in Old Dhaka with a visit to Lalbagh Fort, a stop for biryani, and an evening boat ride on the Buriganga river.
 
-> Compare these two reports for the same week. Show me the rows that explain the difference. Leave the originals alone.
+Now the real work starts. Maya copies the plan into her Notes app. She opens her calendar and types in the dates. She texts a friend the highlights. Then she remembers her saved places list, so she pastes that into the chat and asks for a revised plan. Then she copies the revision into Notes again.
 
-Imagine typing that request into a desktop app. You give it access to copies of the two reports. A moment later, the app shows you a progress update. Then a button appears asking you to approve a comparison.
+![The chat assistant suggests a plan, and Maya copies it into Notes, Calendar and a text message.](diagrams/01-courier.png)
 
-How did the app know when to show a button and when to simply display a sentence?
+Look at who did the carrying. **The AI did the thinking, and Maya did the legwork.** She was the courier between the chat box and everything else.
 
-## What is ACP?
+## What if the assistant had hands?
 
-ACP is a shared set of rules for exchanging messages between an application and an AI agent. It was designed for coding agents and the software people use to work with them, such as code editors.
+Suppose the assistant could open Maya's saved-places file itself, check which days she's free, and write the plan into a file in her trips folder.
 
-Think about an email that says “Approved.” Which expense did the sender mean? Now imagine clicking **Approve** on an expense claim. The software can attach your decision to that exact claim.
+That is an **AI agent**. An agent is a chat model plus **tools**, which are small abilities like "read a file," "search the web," or "write a file." The model decides what to try. The agent program carries it out, shows the result to the model, and the model decides the next step.
 
-ACP gives software a similar way to keep track of a conversation. To see how it works, let’s meet the two programs involved.
+Think of a travel agent versus a guidebook. A guidebook tells you what to do. A travel agent goes and does the booking. Programmers already use agents like this: [Kiro CLI](https://kiro.dev/docs/cli/), [Codex CLI](https://developers.openai.com/codex/cli) and [Claude Code](https://code.claude.com/docs/en/overview) can read a project, run its tests and edit its files. The same pattern works for trip planning.
 
-**The agent** investigates the discrepancy. It can use a large language model (LLM) to interpret your question and suggest what to check. It can also use tools to read files and calculate totals. A model can suggest that tax might explain the difference. An agent with the right tools can check the tax column.
+An agent doesn't float in the air, though. Some program has to show Maya what it is doing. We'll call that program **the app** (the technical name is the *client*). Here is the cast:
 
-**The client** is the software that talks to the agent on your behalf. In our example, the desktop app is the ACP client. A code editor can do the same job.
+![You, the app and the travel agent, connected by arrows.](diagrams/02-roles.png)
 
-**The protocol** gives the two programs a shared set of rules. A progress update has one message format. A request for permission has another. The app knows which one it received, even if the agent changes the wording.
+- **You** give instructions and make decisions.
+- **The app** shows progress and asks you questions. It might be a terminal, a web page or a phone screen.
+- **The agent** does the work and uses tools.
+- Behind the agent sits a **cloud model**, the brain it consults for each next step. More on that later.
 
-![The client talks to the agent over ACP. The agent can call a hosted model through a separate provider API.](diagrams/roles.png)
+The line between the app and the agent is where ACP lives. We'll get to its name in a moment.
 
-**Where does the model run?** In the setup above, the agent runs on a computer or server. It might send the column names and your question to a model in the cloud. The model suggests comparing invoice numbers. The agent runs that comparison on the computer and can send the result back for interpretation.
+## The moment that changes everything
 
-That last connection uses the provider’s own interface. Some setups use a local model instead. Before working with financial records, check what the agent sends off the machine. Even a few rows can contain sensitive information.
+Maya types her request into the app. The agent starts. It reads her saved places and checks her calendar. All of that is quick.
 
-### Why use a common protocol?
+Then it wants to **save the plan as a file in her trips folder.** That changes something on her computer. A careful agent should ask first.
 
-Suppose your team changes coding tools. You’d still like the same **Allow once** button to work. With ACP, the app can read the options offered by each agent and send back your choice. It doesn’t have to search a chat transcript for the word “permission.” Even “No further permission is needed” could fool that approach.
+In a plain chat window, the agent might just write:
 
-The client and agent also tell each other which optional features they support. For instance, the app can check whether an agent can load a saved conversation before it offers to reopen one.
+> I'd like to save dhaka-plan.docx to your trips folder. Is that okay?
 
-For our Friday report, the team has already supplied approved sample files and a comparison tool. ACP provides the communication rules. Your organization still decides which records the agent may see.
+To Maya, that is clearly a question. To the app, it is a sentence like any other. The app can't tell that the agent has stopped and is waiting for a decision. It doesn't know which action Maya's "yes" would approve. If it tried to spot the word "okay," it could be fooled by "No further changes are okay to make."
 
-## What happens after you press Send?
+What the app needs is a message that is **labeled** as a question, with the choices attached. The app then draws two buttons without reading any English.
 
-Here’s how the first minute of the investigation might sound.
+![The app sends the request, the agent reports progress, asks to save the file, Maya allows it once, and the agent confirms.](diagrams/03-approval.png)
 
-> **You** — “Why are we $6,000 over?”  
-> **Agent** — “Both reports cover the same dates. May I compare the invoice rows?”  
-> **You** — “Allow once.”  
-> **Agent** — “Take a look at invoice 1042.”
+Look at the brown arrows in the middle. The agent sent a question while it was still working on Maya's request, and Maya's answer went back before the job finished. Normal chat doesn't work that way. In chat, you speak and the AI answers. Here, **either side can speak first.** Remember that, because Part 2 depends on it.
 
-You can follow that exchange without knowing any technical terms. Three of them become useful when you want to ask a follow-up question.
+Progress updates are labeled too. "Reading saved places" becomes a spinner row. "Done" turns it into a check mark. An answer arriving in pieces fills the screen word by word.
 
-A **session** is the ongoing conversation about a task. You might call yours “Friday project report.” The software gives it a unique identifier so it can tell your investigation apart from someone else’s.
+## Why one set of labels matters
 
-A **turn** starts when you send a prompt. It can include several steps while the agent works. If you ask a follow-up question after the agent finishes, that starts another turn in the same session.
+Maya uses Kiro CLI in her terminal. Her partner likes Codex. A colleague swears by Claude Code. Each tool comes with its own screen. Now suppose the team wants three ways to reach them: a terminal, a browser page and a phone.
 
-A **tool call** is an attempt to use a particular capability. Reading the register and comparing the amounts could be two tool calls in a single turn.
+Without a shared language, every screen needs custom code for every agent. That is 3 × 3 = 9 separate links, each with its own labels for "progress," "question" and "done." Adding a fourth agent means building three more.
 
-![One turn includes a task, a progress update, a permission question, an answer, and a result.](diagrams/approval.png)
+![Terminal, Browser and Phone each connected to Kiro CLI, Codex and Claude Code, nine links in total.](diagrams/04-pairings.png)
 
-Notice who asks the second question. The agent needs a decision from you while it’s still working on your original request. The app can show an approval button and return your choice for that particular comparison.
+The **Agent Client Protocol (ACP)** replaces that tangle with one shared set of labels and one order of conversation. A screen learns ACP once. An agent learns ACP once. Any screen then works with any agent. (The [ACP introduction](https://agentclientprotocol.com/get-started/introduction) describes the same goal.)
 
-Let’s open the rows it found.
+You've seen this idea before. A travel plug adapter does it for wall sockets. The [Language Server Protocol (LSP)](https://microsoft.github.io/language-server-protocol/) did it years earlier so any code editor could understand any programming language, and ACP's [own documentation](https://agentclientprotocol.com/get-started/introduction) compares itself to LSP. The project is backed by Zed and JetBrains.
 
-## Which invoice belongs in the report?
+![Left: a charger, a travel adapter and a wall socket. Right: a terminal app, ACP, and three agents. Claude Code and Codex are tagged "via adapter" and Kiro CLI "built in".](diagrams/05-socket-analogy.png)
 
-The agent finds three entries worth checking. Here’s a small sample from the weekly report. Batch A and Batch B are two separate file imports.
+### What if an agent doesn't speak ACP yet?
 
-![North invoice 1042 appears in both imports. West also issued an invoice numbered 1042. Each invoice is for $6,000.](diagrams/rows.png)
+Look at the tags under the three agents in the picture above. They show the difference.
 
-What would happen if you removed every repeated invoice number?
+Kiro CLI speaks ACP itself. Start it with `kiro-cli acp` and it is ready ([Kiro's ACP guide](https://kiro.dev/docs/cli/acp/)).
 
-You’d keep one row and lose two. That would erase a valid invoice from West. Two vendors happened to use the same number, and both charged $6,000.
+[Codex CLI](https://developers.openai.com/codex/cli) and [Claude Code](https://code.claude.com/docs/en/overview) were built with their own interfaces. For them, someone wrote a small **adapter**: a translator that speaks ACP to the app on one side and the agent's own language on the other. The [codex-acp](https://github.com/zed-industries/codex-acp) adapter serves Codex. The [claude-agent-acp](https://github.com/zed-industries/claude-agent-acp) adapter serves Claude Code. Both appear in ACP's [list of agents](https://agentclientprotocol.com/get-started/agents).
 
-The finance team confirms that, for this register, each vendor uses an invoice number only once. The team checks the original documents and verifies that North submitted one invoice. Both imports included it.
+Be careful with the word: the travel adapter in the picture stands for ACP itself, while a software adapter is a smaller translator that lets one agent join. Maya's screen sends the same labeled messages in all three cases. Her app never needs to know whether a translator is in the middle. Each integration still has its own sign-in and settings, so "works with any agent" means the messages match, not that setup is identical.
 
-The pair **vendor + invoice number** identifies a bill in this example. Engineers call that combination a *business key*. Other systems may also need a year, a legal entity, or a line number.
+A few facts keep this grounded:
 
-Here’s the arithmetic. The three rows contribute $18,000 to the weekly report. The two valid bills total $12,000. The other rows contribute $36,000. Add that to $12,000 and you get the register’s $48,000.
+- ACP was designed for code editors and coding agents. Part 2 adapts the same idea to a dashboard.
+- In the standard setup, the app starts the agent as a **child program on the same computer**, and the two talk through a simple pipe.
+- ACP's documentation says full support for remote agents is still a work in progress.
 
-Now you can give a precise answer in the meeting.
+### For the curious: one real message
 
-> The report counted North’s invoice twice. That explains the $6,000 gap. We still need to check whether any payment was made twice.
-
-That last sentence matters. A reporting error and a duplicate payment leave different evidence. To answer the payment question, someone would need to check the payment records.
-
-## What changes in other fields?
-
-Try replacing the word “invoice” with “reading” or “task.” The question behind the investigation stays useful. **When do two rows describe the same real-world event?**
-
-### Weather and flood monitoring
-
-A river gauge reports 2.4 metres at 08:00 and again at 08:15. A program that removes repeated values would throw away a valid observation. A flat water level can be useful information.
-
-Now suppose two files contain a reading from the same station for 08:00. One shows 2.4 metres and the other 2.6. Was there a correction? Did the files use different time zones? Which version passed quality checks?
-
-An analyst could ask an agent to list the conflicting records with their station IDs, timestamps, units, and revision flags. The analyst can then consult the source feed. Decisions about flood warnings belong with the responsible authorities and their established procedures.
-
-### Project management
-
-A project manager sees 14 overdue tasks in a portfolio report and 11 on the team board. Three tasks appear under two milestones each.
-
-If the meeting is about workload, count the 11 distinct task IDs. If the meeting is about which milestones are at risk, keep all 14 links. Both views can be useful. A good follow-up question is “Show me which milestones depend on the same task.”
-
-In each field, the person doing the work supplies the meaning of the records. The software can help gather evidence and show how the answer changes when you apply a different rule.
-
-## How an engineer would fix the bug
-
-Back at the desk, a developer opens the program that builds the weekly report. It reads every row from each import and adds the amounts. When an invoice appears in two batches, the program counts it twice.
-
-The developer gives the coding agent a smaller version of the problem.
-
-> Use the three sample rows. Write a test that expects $12,000. Run it against the current code before making changes. Show me the failure.
-
-A test is a repeatable check with an expected result.
-
-![Counting all rows gives $18,000. Grouping by invoice alone gives $6,000. Grouping by vendor and invoice gives $12,000.](diagrams/test.png)
-
-The middle result explains why the West invoice belongs in the test. With only North’s two rows, a careless fix that grouped by invoice number alone would pass. West forces the program to distinguish two vendors.
-
-The developer can now ask for a small change and inspect the lines the agent proposes. Before accepting it, I’d add one more case. What if North’s two entries have different amounts? The program should flag a conflict for review. Quietly taking whichever row came first could hide a correction.
-
-### What does an ACP conversation look like?
-
-Imagine looking over the developer’s shoulder as they run that test in a code editor. The editor is the ACP client.
-
-> **You** — “Run the three-row test. Expect $12,000.”  
-> **Agent** — “The test failed. I expected $12,000 and got $18,000.”  
-> **Editor** — “Turn complete.”
-
-How can the editor say “complete” when the test failed? Let’s look at the three messages behind those lines. ACP uses a format called JSON-RPC to tell them apart.
-
-**1. The ACP client sends your request.**
+You don't need this to follow the story. Here is the "May I save this?" question as ACP writes it. The format is called JSON, and the `method` is the label.
 
 ```json
 {
   "jsonrpc": "2.0",
-  "id": 7,
-  "method": "session/prompt",
+  "id": 91,
+  "method": "session/request_permission",
   "params": {
-    "sessionId": "weekly-report",
-    "prompt": [
-      {
-        "type": "text",
-        "text": "Run the three-row test. Expect $12,000."
-      }
+    "sessionId": "s-dhaka",
+    "toolCall": { "toolCallId": "save-1", "title": "Save dhaka-plan.docx" },
+    "options": [
+      { "optionId": "allow-once",  "name": "Allow once", "kind": "allow_once" },
+      { "optionId": "reject-once", "name": "Reject",     "kind": "reject_once" }
     ]
   }
 }
 ```
 
-The session ID keeps the question in the developer’s conversation about the report. The number `7` identifies this particular request. Watch where it appears again.
-
-**2. The agent sends the answer as an update.**
+The `id` of 91 is a ticket number. When Maya taps **Allow once**, the app sends this reply:
 
 ```json
 {
   "jsonrpc": "2.0",
-  "method": "session/update",
-  "params": {
-    "sessionId": "weekly-report",
-    "update": {
-      "sessionUpdate": "agent_message_chunk",
-      "content": {
-        "type": "text",
-        "text": "The test failed. I expected $12,000 and got $18,000."
-      }
-    }
-  }
-}
-```
-
-The editor can display the result immediately. A longer answer might arrive in several pieces. Each piece is called a *chunk*.
-
-**3. The agent sends the final response.**
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 7,
+  "id": 91,
   "result": {
-    "stopReason": "end_turn"
+    "outcome": { "outcome": "selected", "optionId": "allow-once" }
   }
 }
 ```
 
-There’s `7` again. The editor can now stop the spinner for that request. The agent finished its turn, and the test caught the $6,000 error. That’s exactly what the developer wanted to see before changing the code.
+It carries the same `id`, 91, so the agent knows which question Maya answered. The `optionId` is the one the agent offered for the **Allow once** button. If she had tapped **Reject**, the reply would carry `"reject-once"` instead. Part 2 walks through a real exchange line by line.
 
-## How the same task reaches your phone
+## Same question, different agent
 
-The developer fixes the bug. The three-row test passes. Now it’s time to check a full week of sample reports.
+Once screens and agents share a language, you can build something Maya will like: a **dropdown**.
 
-The developer starts the check and walks into a meeting. Five minutes later, the agent needs permission to read another file. The question is sitting on a screen back at the desk.
+![A trip planner screen with an Agent dropdown listing Kiro CLI, Codex and Claude Code, a prompt, and a reply.](diagrams/06-dropdown.png)
 
-Could the developer answer from a phone? And could someone who started a check in a browser open the same investigation on a different device?
+Maya asks Kiro CLI for the Dhaka plan, then switches the dropdown to Codex and asks the same question. Then she tries Claude Code. The screen doesn't change. Only the worker behind it does.
 
-### Introducing the optional bridge
+This is also a good way to check an AI's answer. If three agents all recommend the same boat ride, that is a mild signal. If one of them recommends a restaurant the others don't mention, Maya can look it up. None of them can replace a quick check of opening hours on the official website.
 
-So far, the desktop app has spoken directly to the agent. For the next run, let’s move that responsibility into a service on the team server. We’ll call it a **bridge**.
+One honest caveat: **switching agents starts a fresh conversation.** Codex doesn't know what Maya told Kiro. She either asks again, which is the point of the comparison, or pastes in a summary.
 
-The bridge runs the ACP client and keeps the conversation open. It also gives the phone, browser extension, and web dashboard a way to reach that conversation.
+## One trip, three screens
 
-![At a desk, the desktop app is the ACP client. Across devices, the server bridge is the ACP client and the screens use its app API.](diagrams/compare.png)
+The dropdown changes the agent. Maya also wants to change the screen: start at her desk, approve from her phone, and read the result on a bigger display. Here is how that should go.
 
-Look at the bottom of both columns. The connection between the ACP client and the agent stays the same. What changes is where the client runs. **You can use ACP without a bridge.** We added one because we want to switch screens.
+![08:30 start in the terminal, 08:35 the laptop closes, 08:50 approve on the phone, 09:15 read the plan in the browser.](diagrams/07-journey.png)
 
-### One investigation across three screens
+At 08:30 she asks Kiro CLI to plan the weekend. At 08:35 she closes her laptop to head to the airport. At 08:50 her phone buzzes with the question about saving the file, and she taps **Allow once**. At 09:15 she opens the browser, reads the finished plan, and asks a follow-up in the same conversation.
 
-**At your desk**, you use a browser extension to select the weekly report. You preview what you’re sharing, choose the approved workspace, and start the check through the bridge.
+Who made that possible? **Not ACP by itself.** ACP carries messages between one app and one agent. To follow Maya from laptop to phone to browser, someone has to run a small server that:
 
-**On your phone**, you sign in and open “Friday report.” The agent wants to read the second import. You check the filename and approve that one action. A request to change a live finance record would be a good reason to stop.
+- keeps the agent and the conversation alive while the laptop sleeps,
+- remembers which question is waiting,
+- and lets each of Maya's screens find the same conversation after she signs in.
 
-**Back in the browser**, you open the same investigation. The dashboard shows that North’s invoice was counted once. You ask, “Did we keep West’s invoice too?” The agent can use the context from the earlier comparison.
+We'll call that server **the relay.** Think of a hotel front desk. Guests come and go, but the desk keeps your messages and hands them to you wherever you are. The relay does that for Maya's conversation. To the agent, it looks like the app, so it speaks ACP. To Maya's phone and browser, it looks like an ordinary website.
 
-### Where Kiro CLI, Codex, and Claude Code fit
+![Left: you use a desktop app that speaks ACP to the agent. Right: a browser or phone talks to a server relay, which speaks ACP to the agent.](diagrams/08-who-speaks-acp.png)
 
-A command-line interface (CLI) lets a developer run a program by typing commands. A team can make several of these tools available from one dashboard. Each row below opens its own conversation.
+Compare the two columns. The link between the ACP client and the agent is the same in both. What changes is where the client runs. **You can use ACP without a relay.** You add one when you want to switch screens.
 
-| Investigation | Agent | Status |
-| --- | --- | --- |
-| Friday report | Kiro CLI | Checking vendor totals |
-| Import tests | Codex CLI | Waiting for review |
-| Release notes | Claude Code | Draft ready |
+## Where does the AI model live?
 
-![An extension, phone, and web app reach the server’s bridge over HTTPS. The bridge uses ACP with Kiro CLI, Codex, or Claude Code. The agents can contact cloud providers.](diagrams/architecture.png)
+Maya's agent has two separate conversations going on:
 
-Read the diagram from the top. The apps use the bridge’s web interface, often called an API. The bridge checks who you are and routes your request to the right agent. That’s where ACP comes in. The agent may then contact its model provider over a separate connection.
+![Maya's screen connects to the agent over ACP. The agent connects to the cloud model over the provider's API, which is not ACP.](diagrams/09-model-hop.png)
 
-Some agents speak ACP directly. Others use an **adapter**, a small program that translates between ACP and the agent’s own interface.
+ACP covers only the first connection. The second is the agent talking to the model provider over the internet. Two things follow.
 
-- **Kiro CLI** can start in ACP mode with `kiro-cli acp`.
-- **Codex** can connect through the [codex-acp adapter](https://github.com/zed-industries/codex-acp).
-- **Claude Code** can connect through the [claude-agent-acp adapter](https://github.com/zed-industries/claude-agent-acp).
+1. **The brain can change without the screen noticing.** That's why the dropdown works.
+2. **Data leaves in the second hop.** When the agent sends Maya's saved places to a cloud model, ACP isn't involved. For a weekend trip, that may be fine. For a work folder, check what the agent sends and what the provider keeps.
 
-An app that wants to join this dashboard needs to support the bridge’s API and sign-in method. The bridge keeps the sessions separate. Opening the Codex row won’t automatically give Codex the conversation you had with Kiro.
+You may also hear about the **Model Context Protocol (MCP)**. It connects agents to *tools and data sources*, such as a flight-search service. ACP connects the screen to the agent. MCP connects the agent to its tools. They work together.
 
-### Where can the bridge run?
+## The trap waiting in Part 2
 
-A desktop works for an experiment while it stays awake. A team can also use a private server reachable over the company network or VPN. A cloud server can support remote access through a secure sign-in page with project permissions. In each case, the agent needs a place to keep running.
+The timeline earlier shows how the relay should work. Here is how it can fail.
 
-### What does resume really mean?
+1. Maya started the Dhaka plan on her laptop, through the **relay**. That is the small server that sits between her screens and the agent.
+2. She closed the laptop and left for the airport. The agent kept working.
+3. The agent reached its question: "May I save dhaka-plan.docx?"
+4. That question should now appear on her phone with two buttons. It doesn't.
 
-If you close the browser while the server keeps working, you can reconnect to the same live investigation. Start the job through the bridge if you want that handoff. Installing a bridge later won’t automatically pick up a job in an unrelated terminal.
+Nothing has crashed. Two programs are each waiting for the other:
 
-If the agent itself stops, recovery depends on what it saved and what it can reload. Before repeating a command, check what actually finished.
+- **The agent has paused.** It won't continue until Maya answers.
+- **The relay is waiting for the agent to say "finished."** It was written to do one thing at a time: send Maya's request, then wait for the reply. It never looks up to notice the question, so it never passes it to her phone.
 
-## A quick reference
+Think of a phone call where both people are silent, each waiting for the other to speak. The line is fine and nobody hung up. Nothing happens until one of them changes what it listens for.
 
-| Term | What it means in the Friday report |
+If Maya opens the app on her phone, she sees only a "working on it" wheel, called a spinner, turning forever.
+
+![Maya's phone, the relay and the agent. The relay sends the request, the agent asks to save the file, but the relay never passes the question on, so the phone stays silent.](diagrams/10-both-waiting.png)
+
+Part 2 follows that exact exchange message by message, finds the bug, and fixes it.
+
+## Try it in five minutes
+
+You can feel both problems with the chat tools you already use.
+
+1. Open ChatGPT or Claude. Ask: *"Plan a weekend in Dhaka, Bangladesh. I like food, history and old neighborhoods."*
+2. Open a second assistant and ask the same question.
+3. Compare. Which places do they agree on? Which appear in only one?
+4. Notice how much copying you did. Every time you moved text from one place to another, you were the courier.
+
+Then imagine a version that read your saved places itself, wrote the plan to a file, and tapped your phone only when it needed permission. That version needs the labeled messages in this article.
+
+## A quick glossary
+
+| Term | In Maya's story |
 | --- | --- |
-| LLM | The model that suggests what to check |
-| Agent | The program that uses the model and tools to investigate |
-| Tool | A capability such as comparing two files |
-| ACP | The rules for messages between client and agent |
-| ACP client | The program that sends your question and handles replies |
-| Bridge | An optional service that lets several devices reach the ACP client |
-| Adapter | A translator for an agent that needs help speaking ACP |
-| Session | The ongoing conversation about the report |
+| **Model (LLM)** | The brain that suggests what to do next |
+| **Agent** | The worker that uses the model and tools: Kiro CLI, Codex, Claude Code |
+| **Tool** | A small ability, such as reading a file or saving one |
+| **App (client)** | The screen Maya uses: terminal, browser or phone |
+| **ACP** | The shared labels and conversation rules between app and agent |
+| **Session / turn** | One conversation / one request and everything that follows |
+| **Relay** | A server that lets several screens share one conversation |
+| **Adapter** | A translator for an agent that doesn't speak ACP natively |
 
-## What I’d try first
+## What to expect next
 
-Start with an invented three-row file like the one above. Keep it in a separate folder with no live credentials. Ask the agent to show its calculation.
+| Part | Question it answers |
+| --- | --- |
+| **1. This article** | Why does an AI that acts need shared rules? |
+| **2. What really happens when you talk to an agent** | What are the actual messages? Why does the spinner never stop, and how is it fixed? How does approval from a phone work? |
+| **3. Build your own relay** | Can I reproduce the stall and the fix, then connect a real agent? |
 
-Try changing the vendor on the second North row to a third vendor. If all three invoices are now valid, the expected total rises to $18,000. Ask the agent to explain why. You’ve changed one detail and given yourself a way to check the answer.
-
-Before working with real records, restrict access to the approved workspace and check where the agent sends data for processing.
-
-The most useful question in Friday’s meeting might turn out to be “Did we count the invoice twice, or did we pay it twice?”
-
-A person spotted the difference between those questions. The agent helped trace the rows. ACP gave the app a way to show the work and ask for a decision along the way.
-
-In [Part 2](../02-protocol/README.md), we’ll follow one permission request through the bridge and find out how two perfectly healthy programs can end up waiting for each other.
+[Continue to Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md)
 
 ---
 
-[Explore the ACP specification](https://agentclientprotocol.com/) · [ACP series](../) · [All LLM articles](../../)
-
-[Continue to Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md)
+*Sources: [ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) · [Model Context Protocol](https://modelcontextprotocol.io/)*
