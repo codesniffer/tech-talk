@@ -2,7 +2,7 @@
 
 **Part 2 of 3 · Inside the Agent Client Protocol · 15–18 minute read**
 
-[Part 1 · The $6,000 discrepancy](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
+[Part 1 · One trip, three screens](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
 
 *One dashboard, three coding agents, and a question that has to reach your phone before the morning meeting.*
 

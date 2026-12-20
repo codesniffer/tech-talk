@@ -2,7 +2,7 @@
 
 **Part 3 of 3 · Hands-on lab · Allow 30–45 minutes**
 
-[Part 1 · The reporting puzzle](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
+[Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
 
 Open two browser tabs. In the first, ask an agent to investigate a report. When the agent asks for permission, close that tab.
 
