@@ -1,6 +1,6 @@
 # One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP
 
-**Part 1 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Lab outline](../03-hands-on/lab/README.md)
+**Part 1 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
 
 **11 min · 10 figures · No coding experience required**
 
@@ -220,7 +220,7 @@ Then imagine a version that read your saved places itself, wrote the plan to a f
 | --- | --- |
 | **1. This article** | Why does an AI that acts need shared rules? |
 | **2. What really happens when you talk to an agent** | What are the actual messages? Why does the spinner never stop, and how is it fixed? How does approval from a phone work? |
-| **3. Build your own relay** | Can I reproduce the stall and the fix, then connect a real agent? |
+| **3. [Build your own relay](../03-hands-on/README.md)** | Can I reproduce the stall and the fix, then connect a real agent? |
 
 [Continue to Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md)
 

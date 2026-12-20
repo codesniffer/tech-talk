@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>TechTalk · ACP chat lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui;color:#192c34;background:#fcfbf8}
+body,main{height:100dvh;display:grid;grid-template-columns:265px minmax(0,1fr)}
+main{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;min-width:0}
+nav{display:flex;flex-direction:column;padding:22px 15px;background:#142e36;color:#fff;min-height:0}
+b{font-weight:650}h1{font:normal 36px/1.14 Georgia;margin:10px 0}h2{font-size:21px}
+button,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer;border:1px solid #ccd5d3;background:white;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600}
+button:hover{filter:brightness(.94)}button:disabled{opacity:.48;cursor:default}
+.primary{background:#086754;color:white;border-color:transparent}nav button{background:transparent;border:0;text-align:left;width:100%;color:white}nav .new{background:#abedce;color:#143b35;text-align:center;margin:24px 0}
+#list{flex:1;overflow:auto}#list button{margin:3px 0;overflow-wrap:anywhere}#list button[aria-current=true],nav button:hover{background:#294852}
+#list span,small{display:block;font:12px/1.7 monospace;letter-spacing:.02em;color:#53706b}nav small,#list span{color:#a4d8cc}
+header,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{padding:15px 24px;border-bottom:1px solid #dde2dd;background:#fff;font-size:14px}
+.grow{flex:1}#status{color:#086754}#scroll{overflow:auto;min-width:0}
+.wrap,footer{width:min(100%,820px);margin:auto;padding:16px 25px}
+.intro{margin:5vh 0 28px}p{margin:10px 0 18px}.hint{font-size:14px;color:#526968}
+.message{margin:12px 0 20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mine{margin-left:auto;width:fit-content;max-width:92%;padding:13px 18px;background:#e1f3ed;border-radius:17px 17px 3px 17px}
+.card{background:#fff3d6;padding:16px;border-radius:14px;margin:14px 0;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 monospace}
+details{margin:8px 0}summary{cursor:pointer}footer{margin:0 auto}
+form{border:1px solid #a9c1bb;border-radius:16px;background:white;padding:10px;box-shadow:0 6px 22px #13332608}
+textarea{width:100%;resize:vertical;border:0;padding:6px;background:white}
+dialog{width:min(92%,510px);border:none;border-radius:18px;color:inherit;padding:24px}
+dialog::backdrop{background:#10282fa8}
+#notice,#error{color:#a13b16;font-size:14px}
+#menu,#hide{display:none}code{background:#edf2ef;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:740px){
+body{display:block}nav{display:none;position:fixed;inset:0 14% 0 0;z-index:2;box-shadow:0 0 0 100vw #0005}nav.open{display:flex}
+#menu,#hide{display:block}header{padding:10px;gap:6px}header button{padding:7px}header b{font-size:13px}
+.wrap,footer{padding:12px 15px}.intro{margin:1vh 0}h1{font-size:29px}button{font-size:13px}}
+#pairBox{max-height:93dvh;overflow:auto}
+#pairBox input,#address{width:100%;padding:9px;font:inherit}
+#qr{width:min(100%,260px);display:block;margin:auto}
+#finger{overflow-wrap:anywhere;font:12px monospace}
+#digits{font:bold 36px monospace;letter-spacing:6px;text-align:center}
+</style>
+<nav><div class="row"><b class="grow">◈ &nbsp; TechTalk</b><button id="hide" style="width:auto">×</button></div>
+<small>ACP / LAB 03</small>
+<button class="new" id="new">＋ New chat</button><small>SESSIONS</small>
+<div id="list"></div><button id="help">Setup &amp; troubleshooting</button>
+<button id="closeChat">Close current chat</button></nav>
+<main>
+<header><button id="menu">☰ Chats</button><b id="name">ACP chat</b><span id="status" class="grow">Connecting</span><button id="phone" hidden>Connect phone</button><button id="advanced">Inspect ACP</button></header>
+<div id="scroll"><div class="wrap">
+<section id="intro" class="intro"><small>BEGINNER · FRIDAY REPORT</small>
+<h1>Where did the extra $6,000 come from?</h1>
+<p>Two reports disagree. Ask the agent to compare them, review its request, then check the answer.</p>
+<div class="row"><button id="compare">Compare the reports ↘</button><button id="west">Why keep West’s invoice?</button></div>
+</section>
+<div id="history"></div><div id="tools" class="hint"></div><div id="choices"></div><div id="reply"></div>
+</div></div>
+<footer><div id="notice" role="alert"></div>
+<form><textarea rows="2" maxlength="8000" placeholder="Ask about the Friday report…" aria-label="Message"></textarea>
+<div class="row"><span class="grow hint" id="mode"></span><button type="button" id="stop" hidden>Stop</button><button class="primary" id="send" disabled>Send ↑</button></div></form></footer>
+</main>
+<dialog id="picker"><h2>Start a new chat</h2>
+<select id="agent" aria-label="Agent"><option value="sim">Simulator · no account</option><option value="codex">Codex · ACP</option><option value="claude">Claude Code · ACP</option><option value="stall">Advanced · reproduce a stall</option></select>
+<p id="about"></p><div id="error" role="alert"></div>
+<div class="row"><button class="primary" id="start">Create chat</button><button class="dismiss">Back</button><button id="guide">Setup help</button></div></dialog>
+<dialog id="guidebox"><button class="dismiss">Back</button><h2>Setup &amp; troubleshooting</h2>
+<p><b>First run</b> · Start in Simulator. Select a sample question, send it, then approve the file read. No AI account is used.</p>
+<p><b>Live agents</b> · Install Node.js 22+ and your provider CLI. Run <code>codex login</code> or <code>claude auth login</code> in the host terminal. Return to New chat and retry. Never paste a key in chat.</p>
+<p><b>Connection failed?</b> Check your network, subscription and model access. Restart the lab after changing PATH. Live agents need a successful test reply.</p>
+<p><b>Missing chat?</b> Reopen the current terminal link. Sessions last until you close them or stop the server.</p>
+<p><b>Advanced</b> · Inspect ACP for the message log. Choose the stall exercise from New chat to watch the timeout.</p></dialog>
+<dialog id="trace"><button class="dismiss">Back to chat</button><h2>ACP message log</h2><small>→ to agent · ← from agent</small><pre id="events"></pre><details><summary>Tool details</summary><pre id="raw"></pre></details></dialog>
+<dialog id="pairBox">
+<h2 id="pairTitle">Connect your phone</h2>
+<section id="choose" hidden>
+<p>Use your own trusted Wi-Fi. Choose this computer’s Wi-Fi address. The phone must be able to reach it.</p>
+<select id="address" aria-label="Network address"></select>
+<p id="localHint">Local HTTPS uses a temporary certificate. If your phone cannot verify it, use Tailscale or the SSH option in the guide. Never ignore a certificate warning.</p>
+<div id="remoteHint" hidden><p>Install Tailscale on both devices. Run <code>tailscale serve http://127.0.0.1:8766</code> on this computer. Paste its HTTPS address below.</p>
+<input id="tail" placeholder="https://computer.example.ts.net" aria-label="Tailscale URL"></div>
+<p class="hint">Only pair your own device. Approval grants control over every chat and access to agents on this computer for up to an hour.</p>
+<button id="make" class="primary">Show QR code</button>
+</section>
+<section id="invite" hidden>
+<p>Scan with your phone camera. Keep this window open for approval.</p>
+<img id="qr" alt="Single-use phone invitation">
+<details><summary>Address and certificate details</summary><p id="where"></p><p id="finger"></p>
+<button id="copy">Copy private invitation</button></details></section>
+<p id="pairText"></p><p id="digits"></p><small id="expires"></small>
+<div class="row"><button class="primary" hidden id="approve">Approve phone</button><button hidden id="disconnect">Disconnect</button><button id="dismissPhone">Close</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id), one=s=>document.querySelector(s)
+const input=one("textarea"),nav=one("nav"), names={sim:"Simulator",codex:"Codex",claude:"Claude Code"}
+const mobile=location.protocol==="https:"
+const invitation=mobile&&location.hash.startsWith("#pair=")?location.hash.slice(6):""
+let token=invitation?null:location.hash.slice(1)||sessionStorage.getItem("key")
+if(token)sessionStorage.setItem("key",token)
+history.replaceState(null,"","/")
+let chats=[], key=sessionStorage.getItem("chat"), online=false, last="", drafts={}
+function make(tag,text,cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
+function select(k){drafts[key]=input.value;key=k;sessionStorage.setItem("chat",k);input.value=drafts[k]||"";nav.classList.remove("open");render()}
+async function post(action,data={}){
+ const response=await fetch("/"+action,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({key,...data})})
+ if(!response.ok)throw Error(response.status===409?"This action is no longer available. Check the current chat.":(await response.text()).slice(0,300))
+ return response.json()
+}
+function act(action,data){$("notice").textContent="";return post(action,data).catch(e=>{$("notice").textContent=e.message})}
+function render(){
+ const s=chats.find(x=>x.key===key)||chats[0]
+ $("list").replaceChildren()
+ for(const c of chats){
+  const b=make("button",c.title)
+  b.append(make("span",names[c.mode]+" · "+c.status))
+  b.setAttribute("aria-current",c===s);b.onclick=()=>select(c.key);$("list").append(b)
+ }
+ if(!s){$("status").textContent="Create a chat";$("send").disabled=true;return}
+ if(key!==s.key){select(s.key);return}
+ const busy=/^(Running|Needs review|Stalled)/.test(s.status)
+ $("name").textContent=names[s.mode]
+ $("status").textContent=s.status==="end_turn"?"Complete":s.status
+ $("mode").textContent=s.stall?"Stall exercise":s.mode==="sim"?"Simulator · sample data":"ACP · live check passed"
+ $("stop").hidden=!busy;$("send").disabled=!online||busy||/^(Cancelling|Disconnected)/.test(s.status)
+ $("closeChat").disabled=busy||chats.length<2||s.status==="Cancelling"
+ $("intro").hidden=s.history.length>0
+ $("history").replaceChildren()
+ for(const h of s.history){
+   $("history").append(make("div",h.prompt,"message mine"))
+   if(h.result)$("history").append(make("small",names[s.mode]+" · "+h.result),make("div",h.answer,"message"))
+ }
+ $("tools").textContent=Object.values(s.tools).map(t=>t.title+" · "+t.status).join(" / ")
+ $("reply").replaceChildren()
+ if(busy&&s.text)$("reply").append(make("div",s.text,"message"))
+ $("events").textContent=s.events.join("\n");$("raw").textContent=JSON.stringify(s.tools,null,2)
+ $("choices").replaceChildren()
+ for(const [decision,req] of Object.entries(s.decisions)){
+  const card=make("div","Request "+req.id+" · "+req.tool.title,"card")
+  const detail=make("details","")
+  detail.append(make("summary","Inspect action"),make("pre",JSON.stringify({...s.tools[req.tool.toolCallId],...req.tool},null,2)))
+  card.append(detail)
+  const buttons=make("div","","row")
+  for(const opt of req.options){
+   const btn=make("button",opt.name,opt.kind==="allow_once"?"primary":"")
+   btn.onclick=()=>act("decide",{key:s.key,decision,choice:opt.optionId})
+   buttons.append(btn)
+  }
+  card.append(buttons);$("choices").append(card)
+ }
+ if(last!==s.key||busy||s.history.length)$("scroll").scrollTop=$("scroll").scrollHeight
+ last=s.key
+}
+$("menu").onclick=()=>nav.classList.add("open")
+$("hide").onclick=()=>nav.classList.remove("open")
+$("advanced").onclick=()=>$("trace").showModal()
+$("help").onclick=$("guide").onclick=()=>$("guidebox").showModal()
+document.querySelectorAll(".dismiss").forEach(b=>b.onclick=()=>b.closest("dialog").close())
+$("agent").onchange=()=>{
+ const m=$("agent").value,live=["codex","claude"].includes(m)
+ $("error").textContent=""
+ $("about").textContent=live?"Uses your signed-in account. May download the pinned ACP adapter via npx, launch an agent with host access and send a short ACP_OK check. Provider charges may apply. Use only a restricted test environment.":m==="stall"?"The simulator withholds an approval for four seconds, then cancels.":"A scripted invoice comparison. Try the sample prompts. No cloud or paid account."
+ $("start").textContent=live?"Connect & verify":"Create chat"
+}
+$("new").onclick=()=>{$("agent").value="sim";$("agent").onchange();$("picker").showModal()}
+$("start").onclick=async()=>{
+ let m=$("agent").value
+ $("start").disabled=$("agent").disabled=true;$("error").textContent="Connecting… First use may take a minute."
+ try{const result=await post("new",{mode:m==="stall"?"sim":m,stall:m==="stall",confirm:true})
+ chats=await (await fetch("/sessions",{headers:{"Authorization":"Bearer "+token}})).json()
+ select(result.key);$("picker").close()}catch(e){$("error").textContent=e.message}
+ finally{$("start").disabled=$("agent").disabled=false}
+}
+$("closeChat").onclick=()=>{if(confirm("End this session and remove its history on all screens?"))act("close")}
+$("stop").onclick=()=>act("cancel")
+$("compare").onclick=()=>{input.value="Compare weekly.csv and register.csv by vendor and invoice. Explain the gap. Leave both files unchanged.";input.focus()}
+$("west").onclick=()=>{input.value="Why should we keep West’s invoice 1042? Compare the two CSV files.";input.focus()}
+one("form").onsubmit=async e=>{e.preventDefault();const prompt=input.value.trim();if(!prompt||$("send").disabled)return
+ input.value="";$("send").disabled=true;const old=key
+ if(!await act("run",{prompt})&&old===key){input.value=prompt;render()}}
+input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();one("form").requestSubmit()}}
+function connect(){
+ const socket=new WebSocket((mobile?"wss://":"ws://")+location.host+"/events")
+ socket.onopen=()=>socket.send(token)
+ socket.onmessage=e=>{online=true;chats=JSON.parse(e.data);render()}
+ socket.onclose=e=>{
+    if(mobile && e.code===1008){unpair();return}
+    online=false;$("send").disabled=true;$("choices").replaceChildren()
+ $("status").textContent=e.code===1008?"Open the private link":"Reconnecting…"
+ if(e.code!==1008)setTimeout(connect,1500)}
+}
+let timer,phase="",url="",attempt=""
+function unpair(){
+ sessionStorage.clear()
+ document.body.replaceChildren(make("p","Phone disconnected. Scan a new code from the computer to reconnect."))
+ document.body.style.padding="25px"
+}
+async function redeem(){
+ const pair=async body=>{
+  const r=await fetch("/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+  if(!r.ok)throw Error("Invalid code")
+  return r.json()
+ }
+ try{
+  const result=await pair({ticket:invitation})
+  $("pairTitle").textContent="Check these digits"
+  $("pairText").textContent="Compare this number with the computer, then approve there. Leave this screen open."
+  $("digits").textContent=result.code
+  $("dismissPhone").hidden=true
+  $("pairBox").showModal()
+  for(let i=0;i<125;i++){
+   await new Promise(resolve=>setTimeout(resolve,1000))
+   if((await pair({secret:result.secret})).approved){
+    sessionStorage.setItem("key",result.secret)
+    token=result.secret
+    $("pairBox").close();connect();return
+   }
+  }
+ }catch{}
+ unpair()
+}
+function drawPair(s){
+ $("expires").textContent=s.phase==="off"?"":"Expires in "+s.seconds+" seconds"
+ if(phase===s.phase && (phase!=="pending"||attempt===s.attempt))return
+ phase=s.phase
+ $("phone").textContent=phase==="off"?"Connect phone":"Manage phone"
+ $("choose").hidden=phase!=="off";$("invite").hidden=phase!=="invited"
+ $("approve").hidden=phase!=="pending";$("disconnect").hidden=phase==="off"
+ $("disconnect").textContent=phase==="connected"?"Disconnect phone":"Cancel pairing"
+ $("digits").textContent=s.code||"";attempt=s.attempt||""
+ $("pairText").textContent=phase==="connected"?"Phone connected. Disconnect here when finished.":phase==="pending"?"Only approve if these digits match your phone. Otherwise cancel.":""
+ url=s.url||""
+ if(phase==="off"){
+  const list=$("address");list.replaceChildren()
+  for(const [ip,name] of Object.entries(s.addresses))list.add(new Option(name+" · "+ip,ip))
+  list.add(new Option("Tailscale · private remote access","remote"))
+  list.onchange()
+ }
+ if(phase==="invited"){
+  $("qr").src="data:image/png;base64,"+s.qr
+  $("where").textContent=s.host
+  $("finger").textContent=s.fingerprint?"Certificate SHA-256: "+s.fingerprint:"HTTPS through Tailscale Serve"
+ }else $("qr").removeAttribute("src")
+}
+async function control(action,data){
+ clearTimeout(timer)
+ try{
+  const s=await post(action,data);drawPair(s)
+  if($("pairBox").open&&s.phase!=="off")timer=setTimeout(()=>control("status"),1200)
+ }catch(e){$("pairText").textContent=e.message}
+}
+$("address").onchange=()=>{
+ const remote=$("address").value==="remote"
+ $("localHint").hidden=remote;$("remoteHint").hidden=!remote
+}
+$("phone").onclick=()=>{phase="";$("pairBox").showModal();control("status")}
+$("pairBox").onclose=()=>clearTimeout(timer)
+$("pairBox").oncancel=e=>{if(mobile)e.preventDefault()}
+$("dismissPhone").onclick=()=>$("pairBox").close()
+$("make").onclick=()=>{
+ let address=$("address").value
+ if(address==="remote"){
+  try{const u=new URL($("tail").value.trim())
+   if(u.protocol!=="https:"||!u.hostname.endsWith(".ts.net")||u.pathname!=="/"||u.port)throw Error()
+   address=u.hostname
+  }catch{$("pairText").textContent="Use the https://…ts.net address from Tailscale Serve.";return}
+ }
+ control("start",{address})
+}
+$("copy").onclick=async()=>{await navigator.clipboard.writeText(url);$("copy").textContent="Copied"}
+$("approve").onclick=()=>control("approve",{attempt})
+$("disconnect").onclick=()=>control("stop")
+$("phone").hidden=mobile
+if(invitation)redeem()
+else if(token)connect()
+else $("status").textContent=mobile?"Scan a new QR code":"Open the private terminal link"
+</script>
+</html>

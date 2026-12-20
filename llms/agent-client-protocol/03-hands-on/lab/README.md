@@ -1,33 +1,151 @@
-# Part 3 · Build your own ACP bridge
+# ACP chat lab
 
-**Lab plan** · The article and runnable files are upcoming.
+[Part 3 walkthrough](../README.md) · [Start](#start) · [First chat](#first-chat) · [Codex and Claude](#codex-and-claude) · [Connect a phone](#connect-a-phone) · [Advanced](#advanced) · [Troubleshooting](#troubleshooting)
 
-[Part 1 · One trip, three screens](../../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../../02-protocol/README.md) | [Series](../../README.md)
+Start with a browser and the simulator. No model account or API key is needed. The simulator follows a script and calculates totals from two CSVs. Only Codex and Claude Code use a live model.
 
-## The goal
+## Start
 
-Start an invoice investigation in a browser, answer a permission request on a second screen, and return to the result without submitting the job again.
+Download and extract the lab ZIP, or download the repository with **Code → Download ZIP** and open `llms/agent-client-protocol/03-hands-on/lab`. Keep the whole folder together. First launch needs internet access and either [uv](https://docs.astral.sh/uv/getting-started/installation/) or a working Python 3 installation with venv and pip.
 
-## First run · No account required
+| Computer | Launch from the extracted lab folder |
+| --- | --- |
+| Windows | Double-click **Start.cmd** |
+| macOS | Double-click **Start.command**. If blocked, use the terminal command below. |
+| Linux | In a terminal in this folder run `sh Start.command` |
+| Any platform with uv | Run `uv run --locked bridge.py` |
 
-Use Python, a simulated ACP agent and synthetic CSV files. The [Part 2 trace](../../02-protocol/trace.jsonl) will serve as the reference exchange.
+The launchers use an existing uv or install it locally in `.bootstrap` using Python 3. uv manages Python 3.11–3.14 and the packages listed in [uv.lock](uv.lock). No manual environment activation is needed.
 
-1. Reproduce the stall with a timeout. Request 91 arrives while prompt 7 is pending.
-2. Build the dispatcher. Return a permission decision before the prompt completes.
-3. Add a local REST API and WebSocket updates. Show the tool, answer and final turn status separately in a web interface.
-4. Open two browser tabs. Race two decisions, then disconnect and reconnect one tab. Verify only one reply reaches the agent.
-5. Cancel a turn and verify that a late approval has no effect.
+The browser opens automatically. Leave the terminal running. For another tab, copy the **private link from the terminal**. The browser hides its secret after opening it. Everyone with that link can see all chats, use your agents and approve actions. Do not share it. Stop the server with Ctrl+C when done.
 
-## Second run · Real agent
+## First chat
 
-Connect an installed ACP-compatible coding agent using its supported login and configuration. Check capabilities and compare its actual messages with the simulation. Provider access and charges may apply. Use only the sample workspace.
+1. Choose **Compare the reports**, then **Send**. The first chat is already in Simulator mode.
+2. Click **Inspect action**. Check the filenames. Choose **Allow once**.
+3. Expect weekly $54,000, register $48,000 and a $6,000 gap. North’s invoice 1042 appears twice.
+4. Ask “Why keep West’s invoice?” in the same chat. The simulator explains why both vendors matter. It only handles this exercise, even if you type unrelated questions.
+5. Pick **New chat → Simulator → Create chat**. Switch between conversations in the sidebar. On a small screen tap **Chats**.
 
-## Phone exercise
+Chats live in memory while the server runs. Each chat has a separate agent process and a fresh copy of the sample files. Up to eight can be open. Use **Close current chat** to remove an idle conversation from every screen. Keep at least one open. A restart resets all chats.
 
-Start on localhost. Extend the same exercise to a second device through an authenticated private connection. Keep the provider credentials on the host. Verify project access and test a stale approval after reconnecting.
+## Codex and Claude
 
-## Final check
+Choose one provider, or try them in separate chats. Start in a restricted test environment. A temporary working folder does not sandbox an agent. Live agents inherit the host environment and may use tools, send data outside your machine and incur charges. Use synthetic data only.
 
-North invoice 1042 appears twice and West invoice 1042 appears once. Each row is worth $6,000. Confirm that the sample counts $12,000 and flags conflicting amounts for review.
+| Provider | Before connecting, in a terminal on the lab host | Check local status |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/cli/) | Install Codex CLI and run `codex login` | `codex login status` |
+| [Claude Code](https://code.claude.com/docs/en/quickstart) | Install Claude Code and run `claude auth login` | `claude auth status` |
 
-The walkthrough will live one level above this folder. The code, sample files and tests will live here in `lab/`.
+Install [Node.js 22+](https://nodejs.org/) for automatic adapter downloads via npx. Restart the lab after changing PATH. The bridge prefers an existing `codex-acp` or `claude-agent-acp` executable. Otherwise it requests [Codex ACP 2.16.1](https://www.npmjs.com/package/@agentclientprotocol/codex-acp/v/2.16.1) or [Claude Agent ACP 0.118.1](https://www.npmjs.com/package/@agentclientprotocol/claude-agent-acp/v/0.118.1) via npx on first connection. The simulator needs neither Node nor a provider login.
+
+1. Select **New chat → Codex** or **Claude Code**. Read the notice, then select **Connect & verify**.
+2. The bridge initializes ACP, opens a session, and sends a short model prompt asking for `ACP_OK`. The prompt may be billable. The bridge declines permission requests during this check.
+3. A live chat opens only after the expected text and a normal end of turn. Failure leaves your existing chats intact. The test confirms a working reply at that moment, not an account identity or ongoing availability.
+4. Try the same sample question. Real agents can choose different steps. If the agent already has read access you may see no approval. Check **Inspect ACP** before diagnosing a stall.
+
+Never enter a password or API key in the dashboard. Authentication belongs in the provider’s own login flow.
+
+## Advanced
+
+### Reproduce the stall
+
+Choose **New chat → Advanced · reproduce a stall → Create chat**. Send a sample prompt and click **Inspect ACP**. The agent asks question 91 while prompt 7 is pending. This exercise deliberately suppresses the approval UI for four seconds and cancels the turn. Compare that log with a fresh simulator chat and the [Part 2 trace](../../02-protocol/trace.jsonl).
+
+### Test two screens
+
+Open the terminal link twice. Choose the same session in both tabs. Start a comparison, reload one tab, and approve on the other. Both should update. Repeat with **Reject**, then with **Stop**. In a separate session, try another prompt while the first is pending.
+
+### Change the evidence
+
+Edit [weekly.csv](data/weekly.csv) and start a **new** simulator chat to copy your changes. Remove the last North row to get a zero gap. Restore that row with 5900 to get a review flag. Restore 6000 when done. Use whole-dollar integers and one [register](data/register.csv) row per vendor and invoice.
+
+### Run checks
+
+With uv on PATH, run these from the lab folder. If the launcher installed uv locally, use `.bootstrap/bin/uv` on macOS/Linux or `.bootstrap\Scripts\uv.exe` on Windows in place of uv.
+
+```sh
+uv run --locked python -m unittest -v
+uv run --locked check_api.py
+```
+
+The tests exercise the simulator, altered data, late approvals, cancellation, session isolation, authentication and a race between competing decisions. The second command needs permission to bind a temporary loopback port. Neither test uses a live provider.
+
+## Connect a phone
+
+**Same home Wi-Fi?** Start with the camera and browser on your phone. You don’t need an SSH app for this mode. Your phone must be able to reach the computer, and the browser must accept its HTTPS certificate. If your browser can’t verify it, use the Tailscale or SSH option below.
+
+| Mode | What you need | Same Wi-Fi? |
+| --- | --- | --- |
+| Local (default) | Two browser tabs on the computer | No network connection after setup |
+| Home Wi-Fi | Browser, camera, and a verified local certificate | Yes, or the same trusted LAN |
+| Remote | Tailscale on both devices with Serve enabled | No |
+| SSH alternative | Phone SSH client and an existing trusted SSH server | Any network that reaches the SSH server |
+
+### Pair on home Wi-Fi
+
+1. Start the lab on the computer. Keep it awake. Use a regular home network, not guest Wi-Fi. Your computer can also use Ethernet on the same router.
+2. In the desktop chat, click **Connect phone**. Choose the address of your Wi-Fi or Ethernet adapter, typically 192.168.x.x or 10.x.x.x. Click **Show QR code**. If prompted by a firewall, allow access only on the trusted private network.
+3. Scan the QR with your phone camera within two minutes. Open the link in your usual browser. Keep both windows open.
+4. **Check HTTPS first.** The temporary certificate is self-signed. Most browsers will warn. The desktop shows its SHA-256 fingerprint under **Address and certificate details**. Only proceed if you can verify the certificate against that fingerprint using a browser or trusted device configuration that supports it. If you cannot, cancel pairing and use Tailscale or SSH. Do not disable certificate checks or install a root certificate from the network.
+5. Check that the same six digits appear on both screens. Only then click **Approve phone** on the computer. If the numbers differ, or you didn’t make the request, cancel.
+6. On your phone, tap **Chats** and select the same conversation. Click **Compare the reports** and **Send** on the computer. Choose **Allow once** on the phone. Look for the $6,000 result on both screens.
+7. On the computer choose **Manage phone → Disconnect phone**. Close the phone tab. The connection also expires automatically after one hour or when the server stops.
+
+The QR is a single-use invitation. Scanning it does not authorize the phone. The private desktop link stays on the computer. One paired tab can read and control **all** chats, including live agents. Treat it like access to your keyboard. Use your own phone and the simulator for the exercise. Disconnecting stops future access but cannot undo an action you already approved.
+
+### Remote access with Tailscale
+
+Use this option for a trusted HTTPS address on a phone that cannot verify the temporary certificate, or when you’re away from home.
+
+1. Sign in to the same private Tailscale network on both devices. Ensure the phone can reach the computer and that your tailnet permits HTTPS and [Tailscale Serve](https://tailscale.com/kb/1312/serve). Restrict access to your own devices.
+2. On the computer start the lab. In another terminal run `tailscale serve http://127.0.0.1:8766`. Follow any setup instructions. Keep the command running. Use **Serve**, never public Funnel.
+3. On the desktop select **Connect phone → Tailscale · private remote access**. Paste the HTTPS address Serve printed, for example `https://my-pc.example.ts.net`. Choose **Show QR code**. The bridge starts a separate loopback listener for the proxy.
+4. Scan the QR and compare digits on both devices. Approve on the computer before leaving home. Keep the paired tab, computer and Serve running. When finished disconnect and stop Serve with Ctrl+C.
+
+A new pairing always requires desktop approval. This lab supports short sessions, not unattended remote administration. Never forward ports 8765 or 8766 from your router.
+
+### SSH alternative
+
+For an existing SSH setup, keep phone pairing off. Forward phone port 8765 to the host’s 127.0.0.1 port 8765 using a trusted SSH client. For example:
+
+```sh
+ssh -N -L 127.0.0.1:8765:127.0.0.1:8765 user@your-host
+```
+
+Verify the SSH host key and open the full private terminal link on your own phone through the tunnel. This gives desktop privileges and bypasses QR pairing. Close the tunnel and stop the lab to invalidate the link.
+
+## Inspect the API
+
+The HTTP API uses a bearer token. The WebSocket receives that token in its first frame. This is one trusted user with several chats, not a multi-user service.
+
+| Route | Purpose |
+| --- | --- |
+| GET /sessions | List live chats, history and outstanding choices |
+| POST /new | Start a chat with mode sim, codex or claude. Live modes require confirm=true. |
+| POST /run | Send a prompt with the chat key |
+| POST /decide | Supply the chat key, decision key and offered choice ID |
+| POST /cancel | Cancel the active turn for a chat key |
+| POST /close | End an idle chat |
+| WebSocket /events | Receive snapshots of all live sessions |
+
+The lab handles a subset of ACP v1. It keeps the latest 60 event labels per chat and no durable history. It does not implement client-side terminal or filesystem services. Closing a chat removes its in-memory history. A provider may retain its own records.
+
+## Troubleshooting
+
+| Symptom | Try this |
+| --- | --- |
+| QR link won’t load | Check the chosen interface, private firewall and guest network isolation. The address 127.0.0.1 on a phone usually means the phone itself. |
+| Phone reports an untrusted certificate | Follow the verification guidance above or use Tailscale Serve. The certificate changes for every invitation. |
+| QR expired or already scanned | Cancel pairing and generate a fresh code. Use the same browser tab until approved. |
+| Tailscale returns a proxy error | Start Serve and select Tailscale mode in the desktop UI. Port 8766 opens only while pairing or connected. |
+| No uv or Python | [Install uv](https://docs.astral.sh/uv/getting-started/installation/), reopen your terminal, and run `uv run --locked bridge.py` inside lab. |
+| Launcher blocked or missing execute permission | Inspect the downloaded files. Use the uv command directly or `sh Start.command` on macOS/Linux. |
+| Dependency download fails | Check internet access and proxy settings. Update uv if it cannot read the lockfile. |
+| Port 8765 in use | Stop the earlier lab with Ctrl+C or reuse its private link. |
+| Browser didn’t open or says “Open the private link” | Paste the entire URL printed by the current terminal, including the fragment after #. |
+| Sign-in required despite CLI status | Reauthenticate the selected CLI on the same host, check account access and retry. CLI status alone does not prove the adapter can reach a model. |
+| Adapter startup fails | Check Node.js 22+, npx, network, supported model and billing. Review terminal errors without sharing secrets. |
+| Approval never appears | Check **Inspect ACP**. The stall exercise cancels deliberately. Live agents may not ask. |
+| Stuck or disconnected | Check the last tool’s effects before retrying. Restart the lab if necessary. This clears in-memory chats. |

@@ -22,6 +22,8 @@ Design one dashboard for Kiro CLI, Codex, and Claude Code. Follow the invoice in
 
 [Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/turn.png)
 
-## [Part 3 — A hands-on ACP lab](03-hands-on/lab/README.md)
+## [Part 3 — Build an ACP Bridge You Can Answer From Your Phone](03-hands-on/README.md)
 
-**Planned** · Build a Python bridge with a web interface. Start with a simulated agent and then connect a real one.
+**Hands-on · 30–45 minutes · Python 3.11+**
+
+[Open the lab](03-hands-on/lab/README.md) to reproduce a stalled prompt, answer from a second screen and test conflicting approvals. A simulator runs without a provider account. A live-agent exercise is optional.
