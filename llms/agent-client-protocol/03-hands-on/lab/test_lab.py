@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 import sys
 
@@ -16,8 +17,7 @@ class Lab(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name).resolve()
-        for name in ("weekly.csv", "register.csv"):
-            shutil.copy(HERE / "data" / name, self.folder)
+        shutil.copy(HERE / "data" / "saved-places.csv", self.folder)
         self.b = Bridge()
         self.addAsyncCleanup(self.b.close)
         self.state = self.b.state
@@ -38,11 +38,14 @@ class Lab(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.state["decisions"][key]["id"], 91)
         with self.assertRaises(web.HTTPBadRequest):
             self.b.decide(key, "unknown")
-        self.b.decide(key, "once")
+        self.b.decide(key, "allow-once")
         with self.assertRaises(web.HTTPConflict):
-            self.b.decide(key, "no")
+            self.b.decide(key, "reject-once")
         await self.wait("end_turn")
-        self.assertIn("Gap $6,000", self.state["text"])
+        self.assertIn("Day 1 · Friday · Old Dhaka: Lalbagh Fort", self.state["text"])
+        self.assertIn("Saved to dhaka-plan.docx.", self.state["text"])
+        with zipfile.ZipFile(self.folder / "dhaka-plan.docx") as doc:
+            self.assertIn("Hatirjheel lake walk", doc.read("word/document.xml").decode())
         self.assertEqual(len(self.state["tools"]), 1)
         self.assertEqual(self.state["events"].count("→ response #91"), 1)
         self.assertEqual(self.state["events"][-1], "← response #7")
@@ -55,22 +58,29 @@ class Lab(unittest.IsolatedAsyncioTestCase):
         await self.wait("cancelled")
         current = await self.question()
         with self.assertRaises(web.HTTPConflict):
-            self.b.decide(old, "once")
-        self.b.decide(current, "no")
+            self.b.decide(old, "allow-once")
+        self.b.decide(current, "reject-once")
         await self.wait("end_turn")
         self.assertIn("declined", self.state["text"])
+        self.assertFalse((self.folder / "dhaka-plan.docx").exists())
 
-    async def test_changed_rows(self):
-        path = self.folder / "weekly.csv"
+    async def test_changed_places(self):
+        path = self.folder / "saved-places.csv"
         rows = path.read_text().splitlines()
-        path.write_text("\n".join(rows[:-1]))
-        self.b.decide(await self.question(), "once")
+        closed = [r + "Friday" if r.startswith("Ahsan Manzil") else r for r in rows]
+        path.write_text("\n".join(closed))
+        self.b.decide(await self.question(), "allow-once")
         await self.wait("end_turn")
-        self.assertIn("Gap $0", self.state["text"])
-        path.write_text("\n".join(rows[:-1] + ["North,1042,5900"]))
-        self.b.decide(await self.question(), "once")
+        self.assertIn("Ahsan Manzil is closed on Friday. Moved to Saturday.", self.state["text"])
+        self.assertIn("Day 2 · Saturday · Shahbag: Ahsan Manzil, National Museum, Dhaka University campus",
+                      self.state["text"])
+        path.write_text("\n".join(rows + ["Lalbagh Fort,Old Dhaka,"]))
+        self.b.run("Plan the weekend, and swap day 2 and day 3.")
+        await self.wait("Needs review")
+        self.b.decide(next(iter(self.state["decisions"])), "allow-once")
         await self.wait("end_turn")
-        self.assertIn("Review North 1042", self.state["text"])
+        self.assertIn("Lalbagh Fort is listed twice", self.state["text"])
+        self.assertIn("Day 2 · Saturday · Gulshan", self.state["text"])
 
     async def test_bounded_stall(self):
         self.b.stall = True

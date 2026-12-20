@@ -1,6 +1,6 @@
 # What Really Happens When You Talk to an AI Agent?
 
-**Part 2 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
+**Part 2 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Build your own ACP relay](../03-hands-on/README.md)
 
 **12 min · 7 figures · Technical details are in optional "Under the hood" boxes**
 

@@ -2,7 +2,7 @@
 
 [Part 3 walkthrough](../README.md) · [Start](#start) · [First chat](#first-chat) · [Codex and Claude](#codex-and-claude) · [Connect a phone](#connect-a-phone) · [Advanced](#advanced) · [Troubleshooting](#troubleshooting)
 
-Start with a browser and the simulator. No model account or API key is needed. The simulator follows a script and calculates totals from two CSVs. Only Codex and Claude Code use a live model.
+Start with a browser and the simulator. No model account or API key is needed. The simulator follows a script and builds a Dhaka weekend plan from one CSV of saved places. Only Codex and Claude Code use a live model.
 
 ## Start
 
@@ -21,13 +21,13 @@ The browser opens automatically. Leave the terminal running. For another tab, co
 
 ## First chat
 
-1. Choose **Compare the reports**, then **Send**. The first chat is already in Simulator mode.
-2. Click **Inspect action**. Check the filenames. Choose **Allow once**.
-3. Expect weekly $54,000, register $48,000 and a $6,000 gap. North’s invoice 1042 appears twice.
-4. Ask “Why keep West’s invoice?” in the same chat. The simulator explains why both vendors matter. It only handles this exercise, even if you type unrelated questions.
+1. Choose **Plan the weekend**, then **Send**. The first chat is already in Simulator mode.
+2. Click **Inspect action**. Check the file name, `dhaka-plan.docx`. Choose **Allow once**.
+3. Expect three days: Old Dhaka on Friday, Shahbag on Saturday and Gulshan on Sunday, then "Saved to dhaka-plan.docx."
+4. Choose **Swap day 2 and day 3** and send it in the same chat. Gulshan moves to Saturday. The simulator only handles this exercise, even if you type unrelated questions.
 5. Pick **New chat → Simulator → Create chat**. Switch between conversations in the sidebar. On a small screen tap **Chats**.
 
-Chats live in memory while the server runs. Each chat has a separate agent process and a fresh copy of the sample files. Up to eight can be open. Use **Close current chat** to remove an idle conversation from every screen. Keep at least one open. A restart resets all chats.
+Chats live in memory while the server runs. Each chat has a separate agent process and a fresh copy of the saved places. The plan file is written into that chat's temporary folder. Up to eight can be open. Use **Close current chat** to remove an idle conversation from every screen. Keep at least one open. A restart resets all chats.
 
 ## Codex and Claude
 
@@ -38,12 +38,12 @@ Choose one provider, or try them in separate chats. Start in a restricted test e
 | [Codex](https://developers.openai.com/codex/cli/) | Install Codex CLI and run `codex login` | `codex login status` |
 | [Claude Code](https://code.claude.com/docs/en/quickstart) | Install Claude Code and run `claude auth login` | `claude auth status` |
 
-Install [Node.js 22+](https://nodejs.org/) for automatic adapter downloads via npx. Restart the lab after changing PATH. The bridge prefers an existing `codex-acp` or `claude-agent-acp` executable. Otherwise it requests [Codex ACP 2.16.1](https://www.npmjs.com/package/@agentclientprotocol/codex-acp/v/2.16.1) or [Claude Agent ACP 0.118.1](https://www.npmjs.com/package/@agentclientprotocol/claude-agent-acp/v/0.118.1) via npx on first connection. The simulator needs neither Node nor a provider login.
+Install [Node.js 22+](https://nodejs.org/) for automatic adapter downloads via npx. Restart the lab after changing PATH. The relay (`bridge.py`) prefers an existing `codex-acp` or `claude-agent-acp` executable. Otherwise it requests [Codex ACP 2.16.1](https://www.npmjs.com/package/@agentclientprotocol/codex-acp/v/2.16.1) or [Claude Agent ACP 0.118.1](https://www.npmjs.com/package/@agentclientprotocol/claude-agent-acp/v/0.118.1) via npx on first connection. The simulator needs neither Node nor a provider login.
 
 1. Select **New chat → Codex** or **Claude Code**. Read the notice, then select **Connect & verify**.
-2. The bridge initializes ACP, opens a session, and sends a short model prompt asking for `ACP_OK`. The prompt may be billable. The bridge declines permission requests during this check.
+2. The relay initializes ACP, opens a session, and sends a short model prompt asking for `ACP_OK`. The prompt may be billable. The relay declines permission requests during this check.
 3. A live chat opens only after the expected text and a normal end of turn. Failure leaves your existing chats intact. The test confirms a working reply at that moment, not an account identity or ongoing availability.
-4. Try the same sample question. Real agents can choose different steps. If the agent already has read access you may see no approval. Check **Inspect ACP** before diagnosing a stall.
+4. Try the same sample request. Real agents can choose different steps and may save a different file format. If the agent already has write access you may see no approval. Check **Inspect ACP** before diagnosing a stall.
 
 Never enter a password or API key in the dashboard. Authentication belongs in the provider’s own login flow.
 
@@ -51,15 +51,15 @@ Never enter a password or API key in the dashboard. Authentication belongs in th
 
 ### Reproduce the stall
 
-Choose **New chat → Advanced · reproduce a stall → Create chat**. Send a sample prompt and click **Inspect ACP**. The agent asks question 91 while prompt 7 is pending. This exercise deliberately suppresses the approval UI for four seconds and cancels the turn. Compare that log with a fresh simulator chat and the [Part 2 trace](../../02-protocol/trace.jsonl).
+Choose **New chat → Advanced · reproduce a stall → Create chat**. Send the sample request and click **Inspect ACP**. The agent asks question 91 while request 7 is still open. This exercise deliberately suppresses the approval UI for four seconds and cancels the turn. Compare that log with a fresh simulator chat and the [Part 2 trace](../../02-protocol/trace.jsonl).
 
 ### Test two screens
 
-Open the terminal link twice. Choose the same session in both tabs. Start a comparison, reload one tab, and approve on the other. Both should update. Repeat with **Reject**, then with **Stop**. In a separate session, try another prompt while the first is pending.
+Open the terminal link twice. Choose the same session in both tabs. Start a plan, reload one tab, and approve on the other. Both should update. Repeat with **Reject**, then with **Stop**. In a separate session, try another prompt while the first is pending.
 
 ### Change the evidence
 
-Edit [weekly.csv](data/weekly.csv) and start a **new** simulator chat to copy your changes. Remove the last North row to get a zero gap. Restore that row with 5900 to get a review flag. Restore 6000 when done. Use whole-dollar integers and one [register](data/register.csv) row per vendor and invoice.
+Edit [saved-places.csv](data/saved-places.csv) and start a **new** simulator chat to copy your changes. Put `Friday` in the last column of Ahsan Manzil to move it to Saturday. Add a second Lalbagh Fort row to see it listed once with a note. Delete the Gulshan rows to get a free day. Keep the header `place,area,closed_on`, and use Friday, Saturday or Sunday for closing days. Restore the file when done.
 
 ### Run checks
 
@@ -70,7 +70,7 @@ uv run --locked python -m unittest -v
 uv run --locked check_api.py
 ```
 
-The tests exercise the simulator, altered data, late approvals, cancellation, session isolation, authentication and a race between competing decisions. The second command needs permission to bind a temporary loopback port. Neither test uses a live provider.
+The tests exercise the simulator, the saved Word file, altered data, late approvals, cancellation, session isolation, authentication and a race between competing decisions. The second command needs permission to bind a temporary loopback port. Neither test uses a live provider.
 
 ## Connect a phone
 
@@ -90,7 +90,7 @@ The tests exercise the simulator, altered data, late approvals, cancellation, se
 3. Scan the QR with your phone camera within two minutes. Open the link in your usual browser. Keep both windows open.
 4. **Check HTTPS first.** The temporary certificate is self-signed. Most browsers will warn. The desktop shows its SHA-256 fingerprint under **Address and certificate details**. Only proceed if you can verify the certificate against that fingerprint using a browser or trusted device configuration that supports it. If you cannot, cancel pairing and use Tailscale or SSH. Do not disable certificate checks or install a root certificate from the network.
 5. Check that the same six digits appear on both screens. Only then click **Approve phone** on the computer. If the numbers differ, or you didn’t make the request, cancel.
-6. On your phone, tap **Chats** and select the same conversation. Click **Compare the reports** and **Send** on the computer. Choose **Allow once** on the phone. Look for the $6,000 result on both screens.
+6. On your phone, tap **Chats** and select the same conversation. Click **Plan the weekend** and **Send** on the computer. Choose **Allow once** on the phone. Look for the three-day plan on both screens.
 7. On the computer choose **Manage phone → Disconnect phone**. Close the phone tab. The connection also expires automatically after one hour or when the server stops.
 
 The QR is a single-use invitation. Scanning it does not authorize the phone. The private desktop link stays on the computer. One paired tab can read and control **all** chats, including live agents. Treat it like access to your keyboard. Use your own phone and the simulator for the exercise. Disconnecting stops future access but cannot undo an action you already approved.
@@ -101,7 +101,7 @@ Use this option for a trusted HTTPS address on a phone that cannot verify the te
 
 1. Sign in to the same private Tailscale network on both devices. Ensure the phone can reach the computer and that your tailnet permits HTTPS and [Tailscale Serve](https://tailscale.com/kb/1312/serve). Restrict access to your own devices.
 2. On the computer start the lab. In another terminal run `tailscale serve http://127.0.0.1:8766`. Follow any setup instructions. Keep the command running. Use **Serve**, never public Funnel.
-3. On the desktop select **Connect phone → Tailscale · private remote access**. Paste the HTTPS address Serve printed, for example `https://my-pc.example.ts.net`. Choose **Show QR code**. The bridge starts a separate loopback listener for the proxy.
+3. On the desktop select **Connect phone → Tailscale · private remote access**. Paste the HTTPS address Serve printed, for example `https://my-pc.example.ts.net`. Choose **Show QR code**. The relay starts a separate loopback listener for the proxy.
 4. Scan the QR and compare digits on both devices. Approve on the computer before leaving home. Keep the paired tab, computer and Serve running. When finished disconnect and stop Serve with Ctrl+C.
 
 A new pairing always requires desktop approval. This lab supports short sessions, not unattended remote administration. Never forward ports 8765 or 8766 from your router.

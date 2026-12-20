@@ -1,6 +1,6 @@
 # One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP
 
-**Part 1 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Build your own ACP bridge](../03-hands-on/README.md)
+**Part 1 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Build your own ACP relay](../03-hands-on/README.md)
 
 **11 min · 10 figures · No coding experience required**
 
