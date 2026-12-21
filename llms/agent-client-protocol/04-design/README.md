@@ -2,7 +2,7 @@
 
 **Part 4 of 4 · Design notes · For readers who finished Part 3 · 15 min · 4 figures**
 
-[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | [Part 3 · Build the relay](../03-hands-on/README.md) | **Part 4 · Design**
+[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · What happens when you switch](../02-protocol/README.md) | [Part 3 · Build the relay](../03-hands-on/README.md) | **Part 4 · Design**
 
 In Part 3 you ran a small relay, closed a tab in the middle of a question, and answered it from your phone. This part opens the box. It describes what each piece does, how the pieces talk, and why the code makes the choices it does.
 

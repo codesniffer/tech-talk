@@ -2,7 +2,7 @@
 
 **Part 3 of 4 · Hands-on lab · Allow 30–45 minutes**
 
-[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
+[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · What happens when you switch](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
 
 Open two browser tabs. In the first, ask an agent to plan Maya's weekend in Dhaka. When the agent asks for permission to save the plan, close that tab.
 
