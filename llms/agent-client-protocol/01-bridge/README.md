@@ -1,229 +1,154 @@
-# One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP
+# One Trip, Three Agents: Switch Between Claude, ChatGPT and Kiro Without Starting Over
 
-**Part 1 of 3** · [Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md) | [Part 3 · Build your own ACP relay](../03-hands-on/README.md)
+**Part 1 of 5** in the [Agent Client Protocol series](../README.md) · 8 min · 7 figures · No coding needed
 
-**11 min · 10 figures · No coding experience required**
+*Have you ever pasted the same question into Claude, then into ChatGPT, and had to explain everything twice? This article shows how one app can work with many AI agents, so you can switch without starting over.*
 
-*You already use ChatGPT or Claude. This article explains what changes when the AI stops talking and starts doing, why that needs a shared set of rules, and why those rules let you start a job on your laptop, approve it from your phone, and pick a different AI to try again.*
+## Maya wants a second opinion
 
-## Maya wants a weekend in Dhaka, Bangladesh
+Maya has a free weekend in Dhaka, Bangladesh. She asks Claude:
 
-Maya has three free days next month. She opens ChatGPT and types:
+> Plan a weekend in Dhaka. I like food, history and old neighborhoods. Here are the places I've saved…
 
-> Plan a weekend in Dhaka, Bangladesh. I like food, history and old neighborhoods.
+The plan is fine, but it has her crossing the city twice a day. She wants a second opinion, so she opens ChatGPT. ChatGPT knows nothing about her, so she pastes her saved places again, explains what she likes again, and adds what she didn't like about Claude's plan.
 
-The answer is good. It suggests a day in Old Dhaka with a visit to Lalbagh Fort, a stop for biryani, and an evening boat ride on the Buriganga river.
+<p align="center"><img src="diagrams/01-retype.png" width="560" alt="Maya types her saved places, what she likes and what she didn't like into Claude, then into ChatGPT, and would do it again for the next AI."></p>
 
-Now the real work starts. Maya copies the plan into her Notes app. She opens her calendar and types in the dates. She texts a friend the highlights. Then she remembers her saved places list, so she pastes that into the chat and asks for a revised plan. Then she copies the revision into Notes again.
+Each assistant lives in its own app, with its own chat history, so Maya's information doesn't move with her. She has to carry it from app to app by hand.
 
-<p align="center"><img src="diagrams/01-courier.png" width="620" alt="The chat assistant suggests a plan, and Maya copies it into Notes, Calendar and a text message."></p>
+## From chatting to doing
 
-Look at who did the carrying. **The AI did the thinking, and Maya did the legwork.** She was the courier between the chat box and everything else.
+A chat app gives Maya text on a screen, and she copies that text into her notes or a document herself.
 
-## What if the assistant had hands?
+The companies behind these chat apps also make **agents**. An agent is an AI that can work on files on your computer: open them, read them and write new ones. This article uses three of them:
 
-Suppose the assistant could open Maya's saved-places file itself, check which days she's free, and write the plan into a file in her trips folder.
+| Company | Its agent |
+| --- | --- |
+| OpenAI, makers of ChatGPT | [Codex](https://developers.openai.com/codex/cli) |
+| Anthropic, makers of Claude | [Claude Code](https://code.claude.com/docs/en/overview) |
+| Amazon | [Kiro CLI](https://kiro.dev/docs/cli/) |
 
-That is an **AI agent**. An agent is a chat model plus **tools**, which are small abilities like "read a file," "search the web," or "write a file." The model decides what to try. The agent program carries it out, shows the result to the model, and the model decides the next step.
+Maya makes a **Dhaka trip folder**, `C:\Trips\Dhaka`, and puts her saved places in it. An agent reads that file and writes the plan into the same folder as `dhaka-plan.docx`. The folder stays on her computer after the chat ends, so the next agent can open it too.
 
-Think of a travel agent versus a guidebook. A guidebook tells you what to do. A travel agent goes and does the booking. Programmers already use agents like this: [Kiro CLI](https://kiro.dev/docs/cli/), [Codex CLI](https://developers.openai.com/codex/cli) and [Claude Code](https://code.claude.com/docs/en/overview) can read a project, run its tests and edit its files. The same pattern works for trip planning.
+<p align="center"><img src="diagrams/02-chat-vs-agent.png" width="560" alt="Two small screens. Chat app: Maya asks to plan her weekend, gets a text reply, and copies and pastes it into her own notes. It only talks. Agent: the agent reads saved-places.txt from C:\Trips\Dhaka and writes dhaka-plan.docx there. It does the file work."></p>
 
-An agent doesn't float in the air, though. Some program has to show Maya what it is doing. We'll call that program **the app** (the technical name is the *client*). Here is the cast:
+## One app, a list of agents
 
-<p align="center"><img src="diagrams/02-roles.png" width="620" alt="You, the app and the travel agent, connected by arrows."></p>
+These agents were made for programmers, and each one runs in its own **terminal**, a text-only window where you type commands. Maya doesn't want to learn three of those. She wants one app with a list of agents to pick from.
 
-- **You** give instructions and make decisions.
-- **The app** shows progress and asks you questions. It might be a terminal, a web page or a phone screen.
-- **The agent** does the work and uses tools.
-- Behind the agent sits a **cloud model**, the brain it consults for each next step. More on that later.
+<p align="center"><img src="diagrams/03-trip-planner.png" width="560" alt="A trip planner app with an Agent dropdown open, listing Claude Code (selected), Codex and Kiro CLI. Maya asks to plan her weekend. Claude Code's reply has two arrows to the C:\Trips\Dhaka folder: it reads saved-places.txt and writes dhaka-plan.docx."></p>
 
-The line between the app and the agent is where ACP lives. We'll get to its name in a moment.
+Maya's trip planner is made up for this story, but real apps work the same way. Most of them today are code editors, such as [Zed](https://zed.dev/docs/ai/external-agents). In Part 3 you'll run a small trip planner yourself.
 
-## The moment that changes everything
+## One language, any agent
 
-Maya types her request into the app. The agent starts. It reads her saved places and checks her calendar. All of that is quick.
+One app can work with agents from three different companies because the app and every agent follow the same rules for talking to each other. Those rules are called the **Agent Client Protocol (ACP)**.
 
-Then it wants to **save the plan as a file in her trips folder.** That changes something on her computer. A careful agent should ask first.
+ACP is an open standard. It lists the messages an app and an agent can send each other, and the order they go in. When Maya asks for a plan, the app passes her question to the agent in an ACP message. While the agent works, it sends back progress updates, such as "reading saved-places.txt", and pieces of its answer as it writes them. When it's finished, it sends a message that says so. Every agent uses the same messages, so the app shows them all the same way ([ACP introduction](https://agentclientprotocol.com/get-started/introduction)).
 
-In a plain chat window, the agent might just write:
+<p align="center"><img src="diagrams/04-one-language.png" width="560" alt="Side by side. Travel: your charger plugs into a travel adapter, which fits sockets in the UK, the USA and Bangladesh. Software: the trip planner talks ACP, which fits agents from any company: Claude Code, Codex and Kiro CLI."></p>
 
-> I'd like to save dhaka-plan.docx to your trips folder. Is that okay?
+Maya already knows this idea from packing for the trip. She doesn't buy a new charger for Bangladesh. She packs one travel adapter, and her charger fits the socket there. ACP works the same way: the app learns ACP once, and it fits any agent that speaks ACP.
 
-To Maya, that is clearly a question. To the app, it is a sentence like any other. The app can't tell that the agent has stopped and is waiting for a decision. It doesn't know which action Maya's "yes" would approve. If it tried to spot the word "okay," it could be fooled by "No further changes are okay to make."
+## Switch the agent, keep the work
 
-What the app needs is a message that is **labeled** as a question, with the choices attached. The app then draws two buttons without reading any English.
+Here's Maya's weekend plan, made by three agents in turn:
 
-<p align="center"><img src="diagrams/03-approval.png" width="620" alt="The app sends the request, the agent reports progress, asks to save the file, Maya allows it once, and the agent confirms."></p>
+1. She picks **Claude Code** and asks for a plan. It reads her saved places and writes `dhaka-plan.docx`.
+2. The plan has too much walking, so she switches to **Codex** and types: "Read dhaka-plan.docx and cut the walking." Codex opens the same folder and rewrites the plan.
+3. She switches to **Kiro CLI**: "Add an evening boat ride on the Buriganga." Kiro edits the latest plan.
 
-Look at the brown arrows in the middle. The agent sent a question while it was still working on Maya's request, and Maya's answer went back before the job finished. Normal chat doesn't work that way. In chat, you speak and the AI answers. Here, **either side can speak first.** Remember that, because Part 2 depends on it.
+<p align="center"><img src="diagrams/05-switch.png" width="560" alt="Claude Code, then Codex, then Kiro CLI each read and write the same Dhaka trip folder. The app and the files carry over. Each agent's chat memory starts fresh."></p>
 
-Progress updates are labeled too. "Reading saved places" becomes a spinner row. "Done" turns it into a check mark. An answer arriving in pieces fills the screen word by word.
+Maya typed her saved places only once. Here's what carries over when she switches, and what doesn't:
 
-## Why one set of labels matters
+- **Carries over:** the app and the files in the folder, so the plan itself works as the shared memory.
+- **Starts fresh:** each agent's chat. Codex doesn't see what Maya told Claude Code, only the files and what she types now.
 
-Maya uses Kiro CLI in her terminal. Her partner likes Codex. A colleague swears by Claude Code. Each tool comes with its own screen. Now suppose the team wants three ways to reach them: a terminal, a browser page and a phone.
+Keep the important facts in files, and every agent can pick them up. Some ACP apps also hand the next agent a recap of the chat when you switch, for example [Coincide](https://coincide.dev).
 
-Without a shared language, every screen needs custom code for every agent. That is 3 × 3 = 9 separate links, each with its own labels for "progress," "question" and "done." Adding a fourth agent means building three more.
+## What else could you build with ACP?
 
-<p align="center"><img src="diagrams/04-pairings.png" width="620" alt="Terminal, Browser and Phone each connected to Kiro CLI, Codex and Claude Code, nine links in total."></p>
+Maya's trip planner is one app. ACP lets anyone build an app for their own kind of work and let people choose the agent. People have already built many, and ACP keeps a [full list](https://agentclientprotocol.com/get-started/clients). Here are six kinds, with one example each:
 
-The **Agent Client Protocol (ACP)** replaces that tangle with one shared set of labels and one order of conversation. A screen learns ACP once. An agent learns ACP once. Any screen then works with any agent. (The [ACP introduction](https://agentclientprotocol.com/get-started/introduction) describes the same goal.)
+<p align="center"><img src="diagrams/06-ideas.png" width="560" alt="Six kinds of app, for coding, writing, research, team chat, comparing agents and scheduled jobs, connect to ACP. One line leaves ACP and branches out to Claude Code, Codex and Kiro CLI, like a network."></p>
 
-You've seen this idea before. A travel plug adapter does it for wall sockets. The [Language Server Protocol (LSP)](https://microsoft.github.io/language-server-protocol/) did it years earlier so any code editor could understand any programming language, and ACP's [own documentation](https://agentclientprotocol.com/get-started/introduction) compares itself to LSP. The project is backed by Zed and JetBrains.
+- **Coding:** ask an agent to fix or test code inside your editor, for example [Zed](https://zed.dev/docs/ai/external-agents).
+- **Writing:** an agent edits your notes beside you, for example [Agent Client for Obsidian](https://github.com/RAIT-09/obsidian-agent-client).
+- **Research:** ask questions about data in a notebook, for example [marimo](https://github.com/marimo-team/marimo).
+- **Team chat:** message an agent from Slack or Telegram, for example [cc-connect](https://github.com/chenhg5/cc-connect).
+- **Comparing:** give several agents the same task and keep the best result, for example [Alchemist Coder](https://github.com/Alekla0126/alchemist-coder).
+- **Scheduled jobs:** run an agent every morning and post the result to Slack, for example [Kronos](https://github.com/Reqeique/Kronos).
 
-<p align="center"><img src="diagrams/05-socket-analogy.png" width="620" alt="Left: a charger, a travel adapter and a wall socket. Right: a terminal app, ACP, and three agents. Claude Code and Codex are tagged &quot;via adapter&quot; and Kiro CLI &quot;built in&quot;."></p>
+### Ideas of your own
 
-### What if an agent doesn't speak ACP yet?
+Maya's trip has a simple shape: she puts files in a folder, and the agent writes a new file from them. Many everyday jobs have the same shape:
 
-Look at the tags under the three agents in the picture above. They show the difference.
+| Idea | The folder holds | The agent writes |
+| --- | --- | --- |
+| Household budget | Bills and receipts | A monthly budget |
+| Study helper | Lecture notes | Practice questions |
+| Meal planner | A list of what's in the kitchen | A week of meals and a shopping list |
+| Job hunting | Your CV and a job post | A cover letter |
 
-Kiro CLI speaks ACP itself. Start it with `kiro-cli acp` and it is ready ([Kiro's ACP guide](https://kiro.dev/docs/cli/acp/)).
+### One agent writes, another reviews
 
-[Codex CLI](https://developers.openai.com/codex/cli) and [Claude Code](https://code.claude.com/docs/en/overview) were built with their own interfaces. For them, someone wrote a small **adapter**: a translator that speaks ACP to the app on one side and the agent's own language on the other. The [codex-acp](https://github.com/zed-industries/codex-acp) adapter serves Codex. The [claude-agent-acp](https://github.com/zed-industries/claude-agent-acp) adapter serves Claude Code. Both appear in ACP's [list of agents](https://agentclientprotocol.com/get-started/agents).
+An app can also use two agents at once and give each one a different job. Agents from different companies run on different AI models, so they tend to catch different mistakes. Here is how Maya's trip could use that:
 
-Be careful with the word: the travel adapter in the picture stands for ACP itself, while a software adapter is a smaller translator that lets one agent join. Maya's screen sends the same labeled messages in all three cases. Her app never needs to know whether a translator is in the middle. Each integration still has its own sign-in and settings, so "works with any agent" means the messages match, not that setup is identical.
+1. Claude Code writes `dhaka-plan.docx`.
+2. Codex reads the plan and her saved places, then writes `review.txt` with anything it finds, such as a place she saved that the plan leaves out, or a day that is too full.
+3. Claude Code reads the review and fixes the plan.
 
-A few facts keep this grounded:
+<p align="center"><img src="diagrams/07-writer-reviewer.png" width="560" alt="Three steps over the C:\Trips\Dhaka folder. 1: Claude Code writes dhaka-plan.docx. 2: Codex reads the plan and writes review.txt. 3: Claude Code reads the review and fixes the plan."></p>
 
-- ACP was designed for code editors and coding agents. Part 2 adapts the same idea to a dashboard.
-- In the standard setup, the app starts the agent as a **child program on the same computer**, and the two talk through a simple pipe.
-- ACP's documentation says full support for remote agents is still a work in progress.
+Maya reads the plan only after it has been checked. The same pattern works for other jobs:
 
-### For the curious: one real message
+| Job | One agent writes | Another agent checks |
+| --- | --- | --- |
+| Code | A new feature and its tests | Bugs and missing tests |
+| Report | The first draft | Facts and unclear sentences |
+| Cover letter | The letter | Whether it matches the job post |
 
-You don't need this to follow the story. Here is the "May I save this?" question as ACP writes it. The format is called JSON, and the `method` is the label.
+Some ACP apps already let agents hand work to each other, for example [Acpira](https://acpira.com).
 
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 91,
-  "method": "session/request_permission",
-  "params": {
-    "sessionId": "s-dhaka",
-    "toolCall": { "toolCallId": "save-1", "title": "Save dhaka-plan.docx" },
-    "options": [
-      { "optionId": "allow-once",  "name": "Allow once", "kind": "allow_once" },
-      { "optionId": "reject-once", "name": "Reject",     "kind": "reject_once" }
-    ]
-  }
-}
-```
-
-The `id` of 91 is a ticket number. When Maya taps **Allow once**, the app sends this reply:
-
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 91,
-  "result": {
-    "outcome": { "outcome": "selected", "optionId": "allow-once" }
-  }
-}
-```
-
-It carries the same `id`, 91, so the agent knows which question Maya answered. The `optionId` is the one the agent offered for the **Allow once** button. If she had tapped **Reject**, the reply would carry `"reject-once"` instead. Part 2 walks through a real exchange line by line.
-
-## Same question, different agent
-
-Once screens and agents share a language, you can build something Maya will like: a **dropdown**.
-
-<p align="center"><img src="diagrams/06-dropdown.png" width="620" alt="A trip planner screen with an Agent dropdown listing Kiro CLI, Codex and Claude Code, a prompt, and a reply."></p>
-
-Maya asks Kiro CLI for the Dhaka plan, then switches the dropdown to Codex and asks the same question. Then she tries Claude Code. The screen doesn't change. Only the worker behind it does.
-
-This is also a good way to check an AI's answer. If three agents all recommend the same boat ride, that is a mild signal. If one of them recommends a restaurant the others don't mention, Maya can look it up. None of them can replace a quick check of opening hours on the official website.
-
-One honest caveat: **switching agents starts a fresh conversation.** Codex doesn't know what Maya told Kiro. She either asks again, which is the point of the comparison, or pastes in a summary.
-
-## One trip, three screens
-
-The dropdown changes the agent. Maya also wants to change the screen: start at her desk, approve from her phone, and read the result on a bigger display. Here is how that should go.
-
-<p align="center"><img src="diagrams/07-journey.png" width="620" alt="08:30 start in the terminal, 08:35 the laptop closes, 08:50 approve on the phone, 09:15 read the plan in the browser."></p>
-
-At 08:30 she asks Kiro CLI to plan the weekend. At 08:35 she closes her laptop to head to the airport. At 08:50 her phone buzzes with the question about saving the file, and she taps **Allow once**. At 09:15 she opens the browser, reads the finished plan, and asks a follow-up in the same conversation.
-
-Who made that possible? **Not ACP by itself.** ACP carries messages between one app and one agent. To follow Maya from laptop to phone to browser, someone has to run a small server that:
-
-- keeps the agent and the conversation alive while the laptop sleeps,
-- remembers which question is waiting,
-- and lets each of Maya's screens find the same conversation after she signs in.
-
-We'll call that server **the relay.** Think of a hotel front desk. Guests come and go, but the desk keeps your messages and hands them to you wherever you are. The relay does that for Maya's conversation. To the agent, it looks like the app, so it speaks ACP. To Maya's phone and browser, it looks like an ordinary website.
-
-<p align="center"><img src="diagrams/08-who-speaks-acp.png" width="620" alt="Left: you use a desktop app that speaks ACP to the agent. Right: a browser or phone talks to a server relay, which speaks ACP to the agent."></p>
-
-Compare the two columns. The link between the ACP client and the agent is the same in both. What changes is where the client runs. **You can use ACP without a relay.** You add one when you want to switch screens.
-
-## Where does the AI model live?
-
-Maya's agent has two separate conversations going on:
-
-<p align="center"><img src="diagrams/09-model-hop.png" width="620" alt="Maya&#x27;s screen connects to the agent over ACP. The agent connects to the cloud model over the provider&#x27;s API, which is not ACP."></p>
-
-ACP covers only the first connection. The second is the agent talking to the model provider over the internet. Two things follow.
-
-1. **The brain can change without the screen noticing.** That's why the dropdown works.
-2. **Data leaves in the second hop.** When the agent sends Maya's saved places to a cloud model, ACP isn't involved. For a weekend trip, that may be fine. For a work folder, check what the agent sends and what the provider keeps.
-
-You may also hear about the **Model Context Protocol (MCP)**. It connects agents to *tools and data sources*, such as a flight-search service. ACP connects the screen to the agent. MCP connects the agent to its tools. They work together.
-
-## The trap waiting in Part 2
-
-The timeline earlier shows how the relay should work. Here is how it can fail.
-
-1. Maya started the Dhaka plan on her laptop, through the **relay**. That is the small server that sits between her screens and the agent.
-2. She closed the laptop and left for the airport. The agent kept working.
-3. The agent reached its question: "May I save dhaka-plan.docx?"
-4. That question should now appear on her phone with two buttons. It doesn't.
-
-Nothing has crashed. Two programs are each waiting for the other:
-
-- **The agent has paused.** It won't continue until Maya answers.
-- **The relay is waiting for the agent to say "finished."** It was written to do one thing at a time: send Maya's request, then wait for the reply. It never looks up to notice the question, so it never passes it to her phone.
-
-Think of a phone call where both people are silent, each waiting for the other to speak. The line is fine and nobody hung up. Nothing happens until one of them changes what it listens for.
-
-If Maya opens the app on her phone, she sees only a "working on it" wheel, called a spinner, turning forever.
-
-<p align="center"><img src="diagrams/10-both-waiting.png" width="620" alt="Maya&#x27;s phone, the relay and the agent. The relay sends the request, the agent asks to save the file, but the relay never passes the question on, so the phone stays silent."></p>
-
-Part 2 follows that exact exchange message by message, finds the bug, and fixes it.
+One warning applies to every idea in this section: agents can change and delete files, so give them a copy of the folder and check what they wrote.
 
 ## Try it in five minutes
 
-You can feel both problems with the chat tools you already use.
+You can see the problem this article solves with the chat apps you already use:
 
-1. Open ChatGPT or Claude. Ask: *"Plan a weekend in Dhaka, Bangladesh. I like food, history and old neighborhoods."*
-2. Open a second assistant and ask the same question.
-3. Compare. Which places do they agree on? Which appear in only one?
-4. Notice how much copying you did. Every time you moved text from one place to another, you were the courier.
+1. Ask Claude: *"Plan a weekend in Dhaka, Bangladesh. I like food, history and old neighborhoods."*
+2. Open ChatGPT and tell it what you didn't like about Claude's plan.
+3. Notice how much you have to paste before ChatGPT understands.
 
-Then imagine a version that read your saved places itself, wrote the plan to a file, and tapped your phone only when it needed permission. That version needs the labeled messages in this article.
+A shared folder and one ACP app remove that pasting. In Part 3 you'll try it yourself, switching between real agents in one folder.
+
+## For the curious
+
+- **Some agents need a translator.** Kiro CLI speaks ACP itself ([Kiro's ACP guide](https://kiro.dev/docs/cli/acp/)). Codex and Claude Code use small open-source translators, [codex-acp](https://github.com/zed-industries/codex-acp) and [claude-agent-acp](https://github.com/zed-industries/claude-agent-acp), and the app can't tell the difference.
+- **The AI model is a separate step.** The agent sends your request to its maker's AI model over the internet, and ACP covers only the app-to-agent part. Anything the agent reads, such as your saved places, may be sent to that model.
+- **ACP and MCP.** The [Model Context Protocol](https://modelcontextprotocol.io/) connects an agent to tools and data, like a flight search, while ACP connects an app to an agent. The two work together.
+- **Where it came from.** The Zed editor team started ACP, and JetBrains supports it. It began with code editors, which is why most ACP apps today are for coding.
 
 ## A quick glossary
 
 | Term | In Maya's story |
 | --- | --- |
-| **Model (LLM)** | The brain that suggests what to do next |
-| **Agent** | The worker that uses the model and tools: Kiro CLI, Codex, Claude Code |
-| **Tool** | A small ability, such as reading a file or saving one |
-| **App (client)** | The screen Maya uses: terminal, browser or phone |
-| **ACP** | The shared labels and conversation rules between app and agent |
-| **Session / turn** | One conversation / one request and everything that follows |
-| **Relay** | A server that lets several screens share one conversation |
-| **Adapter** | A translator for an agent that doesn't speak ACP natively |
+| **Agent** | An AI that works on files: Claude Code, Codex, Kiro CLI |
+| **App** | Where Maya types and reads: her trip planner |
+| **ACP** | The shared rules between any app and any agent |
+| **Folder** | Where her saved places and plan live, open to every agent |
 
-## What to expect next
+## What's next
 
 | Part | Question it answers |
 | --- | --- |
-| **1. This article** | Why does an AI that acts need shared rules? |
-| **2. What really happens when you talk to an agent** | What are the actual messages? Why does the spinner never stop, and how is it fixed? How does approval from a phone work? |
-| **3. [Build your own relay](../03-hands-on/README.md)** | Can I reproduce the stall and the fix, then connect a real agent? |
-
-[Continue to Part 2 · What Really Happens When You Talk to an AI Agent?](../02-protocol/README.md)
+| **1. This article** | How can one app switch between agents? |
+| **2. What happens when you switch** | What does the app actually say to the agent, and why doesn't the next agent remember? |
+| **3. Lab: one app, three agents** | Can I try it with real agents? |
+| **4. Switch the screen** | Can I start on my laptop and carry on from my phone? |
+| **5. How it's built** | How is the lab designed? |
 
 ---
 
-*Sources: [ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) · [Model Context Protocol](https://modelcontextprotocol.io/)*
+*Sources: [ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [ACP apps](https://agentclientprotocol.com/get-started/clients) · [ACP agents](https://agentclientprotocol.com/get-started/agents) · [Model Context Protocol](https://modelcontextprotocol.io/)*

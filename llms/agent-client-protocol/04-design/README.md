@@ -2,7 +2,7 @@
 
 **Part 4 of 4 · Design notes · For readers who finished Part 3 · 15 min · 4 figures**
 
-[Part 1 · One trip, three screens](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | [Part 3 · Build the relay](../03-hands-on/README.md) | **Part 4 · Design**
+[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · Inside ACP](../02-protocol/README.md) | [Part 3 · Build the relay](../03-hands-on/README.md) | **Part 4 · Design**
 
 In Part 3 you ran a small relay, closed a tab in the middle of a question, and answered it from your phone. This part opens the box. It describes what each piece does, how the pieces talk, and why the code makes the choices it does.
 
@@ -12,7 +12,7 @@ The design has two halves. The [high-level design](#high-level-design) gives one
 
 ## High-level design
 
-<p align="center"><img src="diagrams/01-system.png" width="620" alt="Five layers. A desktop browser and a phone browser at the top connect to one Python relay. The relay talks ACP over standard input and output to three kinds of agent: the simulator, codex-acp and claude-agent-acp. The simulator works only on the chat folder. The two real adapters also reach a model provider through the CLI&#x27;s own login."></p>
+<p align="center"><img src="diagrams/01-system.png" width="560" alt="Five layers. A desktop browser and a phone browser at the top connect to one Python relay. The relay talks ACP over standard input and output to three kinds of agent: the simulator, codex-acp and claude-agent-acp. The simulator works only on the chat folder. The two real adapters also reach a model provider through the CLI&#x27;s own login."></p>
 
 The lab has one rule that shapes everything else: **the relay owns the conversation, and screens only look at it.** A browser never talks to an agent. It sends requests to the relay and draws whatever the relay says the chat looks like now. That's why closing a tab can't lose a question.
 
@@ -76,7 +76,7 @@ A working folder is **not** a sandbox. A real agent with shell access can reach 
 
 ### Inside the relay
 
-<p align="center"><img src="diagrams/02-relay.png" width="620" alt="The relay&#x27;s layers. An aiohttp app with an auth middleware sits on top. Below it, one Workspace holds the token, a map of chat keys to Bridges, and one queue per open screen. Each Bridge holds an agent process, pending requests, the current turn, pending decisions and the chat state."></p>
+<p align="center"><img src="diagrams/02-relay.png" width="560" alt="The relay&#x27;s layers. An aiohttp app with an auth middleware sits on top. Below it, one Workspace holds the token, a map of chat keys to Bridges, and one queue per open screen. Each Bridge holds an agent process, pending requests, the current turn, pending decisions and the chat state."></p>
 
 **Workspace** (one per lab run)
 
@@ -122,7 +122,7 @@ Every request passes one middleware first:
 
 ### One turn with an approval
 
-<p align="center"><img src="diagrams/03-turn.png" width="620" alt="A sequence diagram with four columns: desktop, relay, agent and phone. The desktop posts /run. The relay sends session/prompt #7. The agent sends a tool call, then request_permission #91. The relay sends a &quot;Needs review&quot; snapshot to both screens. The phone posts /decide. The relay answers #91. The agent writes the file, reports the tool call completed and ends turn #7. Both screens get a &quot;Complete&quot; snapshot."></p>
+<p align="center"><img src="diagrams/03-turn.png" width="560" alt="A sequence diagram with four columns: desktop, relay, agent and phone. The desktop posts /run. The relay sends session/prompt #7. The agent sends a tool call, then request_permission #91. The relay sends a &quot;Needs review&quot; snapshot to both screens. The phone posts /decide. The relay answers #91. The agent writes the file, reports the tool call completed and ends turn #7. Both screens get a &quot;Complete&quot; snapshot."></p>
 
 Messages from the agent go through one function, `dispatch`, which sorts them into four cases:
 
@@ -182,7 +182,7 @@ Chats still running their start-up check are left out of snapshots, so a half-st
 
 ### Pairing a phone
 
-<p align="center"><img src="diagrams/04-pairing.png" width="620" alt="Four states in a row: off, invited, pending and connected. The computer&#x27;s POST /start moves off to invited, which shows a QR code for 120 seconds. The phone&#x27;s POST /pair with the ticket moves invited to pending, which shows six digits. The computer&#x27;s POST /approve moves pending to connected, which lasts one hour. POST /stop or a timeout returns to off, closes the listener and closes phone sockets with code 1008."></p>
+<p align="center"><img src="diagrams/04-pairing.png" width="560" alt="Four states in a row: off, invited, pending and connected. The computer&#x27;s POST /start moves off to invited, which shows a QR code for 120 seconds. The phone&#x27;s POST /pair with the ticket moves invited to pending, which shows six digits. The computer&#x27;s POST /approve moves pending to connected, which lasts one hour. POST /stop or a timeout returns to off, closes the listener and closes phone sockets with code 1008."></p>
 
 1. **Start.** You choose a private Wi-Fi address (10.x, 172.16–31.x or 192.168.x) or a `*.ts.net` Tailscale name. The relay opens port 8766 and makes a QR code for `https://<host>/#pair=<ticket>`.
 2. **Redeem.** The phone posts the ticket once. The ticket is then deleted, so the same QR code can't be used twice. The phone receives a six-digit code and a secret.

@@ -4,7 +4,7 @@ How do AI tools work, and how can you check their answers? TechTalk explores the
 
 ## Agent Client Protocol series
 
-[Part 1 · One trip, three screens](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Build your own ACP relay](llms/agent-client-protocol/03-hands-on/README.md) | [Part 4 · How the lab is built](llms/agent-client-protocol/04-design/README.md)
+[Part 1 · Switch the agent](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Build your own ACP relay](llms/agent-client-protocol/03-hands-on/README.md) | [Part 4 · How the lab is built](llms/agent-client-protocol/04-design/README.md)
 
 Start with a weekend trip to Dhaka, then follow the protocol messages behind a phone approval. In Part 3, run the [Python lab](llms/agent-client-protocol/03-hands-on/lab/README.md) and answer the request from a second screen.
 
@@ -12,38 +12,33 @@ Start with a weekend trip to Dhaka, then follow the protocol messages behind a p
 
 ## Start here
 
-### [Part 1 · One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP](llms/agent-client-protocol/01-bridge/README.md)
+### [Part 1 · One Trip, Three Agents: Switch Between Claude, ChatGPT and Kiro Without Starting Over](llms/agent-client-protocol/01-bridge/README.md)
 
-**11 min · 10 figures · No coding experience required**
+**8 min · 7 figures · No coding needed**
 
-Plan a weekend in Dhaka with an AI agent. See why an agent that acts needs shared message rules, how one conversation can follow you from laptop to phone, and how to switch agents from a list.
+Maya doesn't like Claude's plan for her Dhaka weekend and wants a second opinion. See how one app can switch between AI agents without retyping anything, and what else you could build the same way.
 
 [Read the full article](llms/agent-client-protocol/01-bridge/README.md) · [Browse all LLM series](llms/) · [Agent Client Protocol reading order](llms/agent-client-protocol/)
 
 ## Jump to a question
 
-- [What changes when the chat box gets hands?](llms/agent-client-protocol/01-bridge/README.md#what-if-the-assistant-had-hands)
-- [Why does "May I save this?" need its own message?](llms/agent-client-protocol/01-bridge/README.md#the-moment-that-changes-everything)
-- [Why do apps and agents need shared labels?](llms/agent-client-protocol/01-bridge/README.md#why-one-set-of-labels-matters)
-- [What if an agent doesn't speak ACP yet?](llms/agent-client-protocol/01-bridge/README.md#what-if-an-agent-doesnt-speak-acp-yet)
-- [Can I ask the same question to a different agent?](llms/agent-client-protocol/01-bridge/README.md#same-question-different-agent)
-- [How can I follow a task on my phone?](llms/agent-client-protocol/01-bridge/README.md#one-trip-three-screens)
-- [Where does the AI model live?](llms/agent-client-protocol/01-bridge/README.md#where-does-the-ai-model-live)
-- [Why can an approval never arrive?](llms/agent-client-protocol/01-bridge/README.md#the-trap-waiting-in-part-2)
+- [Why does switching AIs mean starting over?](llms/agent-client-protocol/01-bridge/README.md#maya-wants-a-second-opinion)
+- [What's the difference between a chat app and an agent?](llms/agent-client-protocol/01-bridge/README.md#from-chatting-to-doing)
+- [How can one app work with any agent?](llms/agent-client-protocol/01-bridge/README.md#one-language-any-agent)
+- [What carries over when I switch agents?](llms/agent-client-protocol/01-bridge/README.md#switch-the-agent-keep-the-work)
+- [What else could I build with ACP?](llms/agent-client-protocol/01-bridge/README.md#what-else-could-you-build-with-acp)
+- [Can one agent review another agent's work?](llms/agent-client-protocol/01-bridge/README.md#one-agent-writes-another-reviews)
 - [Quick reference for ACP terms](llms/agent-client-protocol/01-bridge/README.md#a-quick-glossary)
 
 ## Visual guide
 
-1. [You are the courier](llms/agent-client-protocol/01-bridge/diagrams/01-courier.png)
-2. [Who does what?](llms/agent-client-protocol/01-bridge/diagrams/02-roles.png)
-3. [A question in the middle of the job](llms/agent-client-protocol/01-bridge/diagrams/03-approval.png)
-4. [Nine ways to connect](llms/agent-client-protocol/01-bridge/diagrams/04-pairings.png)
-5. [Like a travel adapter, for software](llms/agent-client-protocol/01-bridge/diagrams/05-socket-analogy.png)
-6. [Pick the agent from a list](llms/agent-client-protocol/01-bridge/diagrams/06-dropdown.png)
-7. [One trip across three screens](llms/agent-client-protocol/01-bridge/diagrams/07-journey.png)
-8. [Who speaks ACP?](llms/agent-client-protocol/01-bridge/diagrams/08-who-speaks-acp.png)
-9. [Two separate connections](llms/agent-client-protocol/01-bridge/diagrams/09-model-hop.png)
-10. [The question that never arrives](llms/agent-client-protocol/01-bridge/diagrams/10-both-waiting.png)
+1. [Switching AIs means starting over](llms/agent-client-protocol/01-bridge/diagrams/01-retype.png)
+2. [From chatting to doing](llms/agent-client-protocol/01-bridge/diagrams/02-chat-vs-agent.png)
+3. [One app, a list of agents](llms/agent-client-protocol/01-bridge/diagrams/03-trip-planner.png)
+4. [Like a travel adapter, for software](llms/agent-client-protocol/01-bridge/diagrams/04-one-language.png)
+5. [Switch the agent, keep the work](llms/agent-client-protocol/01-bridge/diagrams/05-switch.png)
+6. [One protocol, many apps](llms/agent-client-protocol/01-bridge/diagrams/06-ideas.png)
+7. [One agent writes, another reviews](llms/agent-client-protocol/01-bridge/diagrams/07-writer-reviewer.png)
 
 ## How to navigate TechTalk
 
