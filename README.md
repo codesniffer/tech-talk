@@ -4,11 +4,11 @@ How do AI tools work, and how can you check their answers? TechTalk explores the
 
 ## Agent Client Protocol series
 
-[Part 1 · Switch the agent](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What Really Happens When You Talk to an AI Agent?](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Build your own ACP relay](llms/agent-client-protocol/03-hands-on/README.md) | [Part 4 · How the lab is built](llms/agent-client-protocol/04-design/README.md)
+[Part 1 · Switch the agent](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What happens when you switch](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Build your own ACP relay](llms/agent-client-protocol/03-hands-on/README.md) | [Part 4 · How the lab is built](llms/agent-client-protocol/04-design/README.md)
 
 Start with a weekend trip to Dhaka, then follow the protocol messages behind a phone approval. In Part 3, run the [Python lab](llms/agent-client-protocol/03-hands-on/lab/README.md) and answer the request from a second screen.
 
-[Explore the seven figures in Part 2](llms/agent-client-protocol/02-protocol/README.md) · [Inspect the 11-message trace](llms/agent-client-protocol/02-protocol/trace.jsonl)
+[See the messages behind a switch in Part 2](llms/agent-client-protocol/02-protocol/README.md) · [Inspect the 23-line trace](llms/agent-client-protocol/02-protocol/trace.jsonl)
 
 ## Start here
 

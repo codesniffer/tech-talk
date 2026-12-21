@@ -1,48 +1,25 @@
-# What Really Happens When You Talk to an AI Agent?
+# What Happens When You Switch Agents? The Messages Behind ACP
 
-**Part 2 of 3** · [Part 1 · Switch the agent](../01-bridge/README.md) | [Series index](../README.md) | [Part 3 · Build your own ACP relay](../03-hands-on/README.md)
+**Part 2 of 5** in the [Agent Client Protocol series](../README.md) · 10 min · 5 figures · Technical details sit in optional "Under the hood" boxes
 
-**12 min · 7 figures · Technical details are in optional "Under the hood" boxes**
+*In [Part 1](../01-bridge/README.md), Maya switched from Claude Code to Codex in one app without retyping anything. This part follows the actual messages the app and the agents send each other, and shows why Codex starts with no memory of the chat but can still pick up the plan.*
 
-*Maya's phone should have buzzed at 08:50. This time we follow her trip plan message by message, find out why it didn't, and fix it.*
+Each section starts with what Maya sees and then explains what the programs said to each other. The **Under the hood** boxes show the exact messages, and you can skip every one of them and still follow the story. All the messages from this article are also in one file, the [23-line trace](trace.jsonl).
 
-At the end of [Part 1](../01-bridge/README.md), Maya asked an agent to plan a weekend in Dhaka and save it as `dhaka-plan.docx`. She closed her laptop and left for the airport. The agent reached its question, "May I save dhaka-plan.docx?", and waited for her answer. Her phone stayed silent.
+## The app starts the agent
 
-In this part, we replay that morning. Each section starts with what Maya sees, then shows what the programs said to each other. If you want the exact messages, open the **Under the hood** boxes. You can skip every one of them and still follow the story. All the messages also sit in one file, the [11-message trace](trace.jsonl).
+When Maya picks **Claude Code** from the dropdown, the trip planner starts Claude Code as a separate program on her computer. The two programs then talk through a **pipe**: the app writes messages into the agent's input, and reads the agent's replies from its output. Nothing goes over the network between them.
 
-## The cast
+<p align="center"><img src="diagrams/01-pipe.png" width="560" alt="On Maya's computer, the trip planner starts Claude Code as a program. Messages such as session/prompt go into the agent, and messages such as session/update come out of it, one JSON message per line."></p>
 
-Three kinds of program take part.
+Every message is one line of text in a format called **JSON**, and each line carries a label that says what it is, such as `session/prompt` or `session/update`. This setup is the standard way ACP connects an app and an agent ([Transports](https://agentclientprotocol.com/protocol/v1/transports)).
 
-<p align="center"><img src="diagrams/01-relay.png" width="560" alt="Terminal, phone and browser talk to a relay over a web API. The relay talks ACP to Kiro CLI directly, to Codex through codex-acp, and to Claude Code through claude-agent-acp."></p>
-
-- **Maya's screens.** Her terminal, phone and browser. They talk only to the relay.
-- **The relay.** A small server that keeps her conversation alive and passes messages in both directions. To the agent, it is the app. It speaks ACP.
-- **The agents.** [Kiro CLI](https://kiro.dev/docs/cli/acp/) speaks ACP itself. [Codex](https://github.com/zed-industries/codex-acp) and [Claude Code](https://github.com/zed-industries/claude-agent-acp) join through adapters.
-
-The relay is our design. ACP covers only the line between the relay and an agent. The ACP documentation says full support for agents running on a remote server is [still a work in progress](https://agentclientprotocol.com/get-started/introduction).
-
-## 08:30 · Maya presses Enter
-
-Maya types in her terminal:
-
-> Plan a weekend in Dhaka from my saved places. Save it as dhaka-plan.docx.
-
-On the server, the relay starts the agent and they get acquainted. It takes four short steps, all before her request goes anywhere.
-
-<p align="center"><img src="diagrams/02-setup.png" width="560" alt="Four steps before the first prompt: initialize, authenticate if needed, session/new for /work/dhaka-trip returning s-dhaka, and session/prompt."></p>
-
-1. **Hello.** The two programs agree on a protocol version and say which optional features they support. This agent says it can reload old conversations.
-2. **Sign-in, if needed.** This agent is already signed in, so the step is skipped.
-3. **Open a conversation.** The relay names the folder to work in, `/work/dhaka-trip`. The agent replies with a conversation ID, `s-dhaka`.
-4. **Send the request.** Maya's words go to the agent as request number **7**.
-
-Number 7 matters. From here until the agent says "finished," request 7 is open. Everything that follows belongs to it. That stretch of work is called a **turn**.
+Kiro CLI speaks ACP itself, so the app starts it with `kiro-cli acp`. Codex and Claude Code join through the small translators mentioned in Part 1, [codex-acp](https://github.com/zed-industries/codex-acp) and [claude-agent-acp](https://github.com/zed-industries/claude-agent-acp). The app starts the translator, the translator talks to the agent in the agent's own way, and the app sees the same kind of messages either way.
 
 <details>
-<summary><strong>Under the hood · the first four messages</strong></summary>
+<summary><strong>Under the hood · three kinds of message</strong></summary>
 
-ACP uses [JSON-RPC 2.0](https://www.jsonrpc.org/specification). Each message is one line of JSON. There are three kinds.
+ACP messages follow [JSON-RPC 2.0](https://www.jsonrpc.org/specification). There are three kinds, and you can tell them apart by two fields.
 
 | Kind | Has a `method`? | Has an `id`? | Needs a reply? |
 | --- | --- | --- | --- |
@@ -50,282 +27,207 @@ ACP uses [JSON-RPC 2.0](https://www.jsonrpc.org/specification). Each message is 
 | Response | no | yes | no |
 | Notification | yes | no | no |
 
-The hello, and the agent's answer:
+The pipe has three rules worth knowing. Each message is one line, so a message can't contain a raw line break. The agent may write log text to a separate error output, but never to its normal output. Either side may send a message at any time, so the app has to keep reading the pipe even while it waits for a particular reply.
+
+</details>
+
+## Three steps before any work
+
+Before Claude Code reads a single file, the app and the agent go through three steps. The first two happen once per agent, and the third repeats for every question Maya asks.
+
+<p align="center"><img src="diagrams/02-setup.png" width="560" alt="Three steps. initialize: the app says hello and the agent answers with its protocol version and features. session/new: the app names the folder C:\Trips\Dhaka and the agent answers with a session ID. session/prompt: the app sends the question and the agent answers with updates, then done."></p>
+
+1. **Hello.** The app sends `initialize`, which says which version of ACP it speaks. The agent answers with the version it will use and a list of features it supports, such as "I can reload an old conversation" or "you may send me images".
+2. **Open a conversation.** The app sends `session/new` with the folder to work in, `C:\Trips\Dhaka`. The agent answers with a **session ID**, a long code that names this conversation from now on.
+3. **Ask.** The app sends `session/prompt` with Maya's words and the session ID. This starts a **turn**: everything the agent does until it says it's finished.
+
+<details>
+<summary><strong>Under the hood · hello and a new session</strong></summary>
+
+The hello, and Claude Code's real answer, trimmed:
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"authMethods":[]}}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"trip-planner","version":"0.1"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"embeddedContext":true}},"agentInfo":{"name":"@agentclientprotocol/claude-agent-acp","title":"Claude Agent","version":"0.118.0"},"authMethods":[]}}
 ```
 
-`loadSession: true` is the "I can reload old conversations" promise. An empty `authMethods` list means no sign-in step. The relay offers no optional services, and that doesn't limit what the agent process can touch, so we give it a folder of copies.
+`loadSession: true` means the agent can reload an old conversation. `image` and `embeddedContext` mean the app may put pictures and file contents into a question. The empty `clientCapabilities` says the app offers no extra services, and anything left out counts as "not supported" ([Initialization](https://agentclientprotocol.com/protocol/v1/initialization)).
 
 Opening the conversation:
 
 ```json
-{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/work/dhaka-trip","mcpServers":[]}}
-{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s-dhaka"}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"C:\\Trips\\Dhaka","mcpServers":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195"}}
 ```
 
-The relay chose the folder from projects Maya's account may use. A phone must never be able to send an arbitrary server path. The empty `mcpServers` list is where tools from the [Model Context Protocol](https://modelcontextprotocol.io/) would go, such as a service that looks up opening hours.
-
-Request 7:
-
-```json
-{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{"sessionId":"s-dhaka","prompt":[{"type":"text","text":"Plan a weekend in Dhaka from my saved places. Save it as dhaka-plan.docx."}]}}
-```
-
-See [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) and [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup).
+`cwd` must be a full path, and JSON writes each backslash twice. The empty `mcpServers` list is where an app could hand the agent extra tools through the [Model Context Protocol](https://modelcontextprotocol.io/), such as a service that checks opening hours ([Session setup](https://agentclientprotocol.com/protocol/v1/session-setup)).
 
 </details>
 
-## 08:35 · The agent gets to work
+## One question, one turn
 
-Maya closes her laptop. On the server, the agent keeps going.
+Maya types "Plan my weekend." While Claude Code works, her screen fills in: a row that says "Read saved-places.txt" with a spinner, a check mark when the read is done, a second row for writing `dhaka-plan.docx`, and then the plan itself, appearing a few words at a time.
 
-It sends her request to its model, which suggests reading her saved places. A tool reads `saved-places.csv`. The model drafts three days around Old Dhaka, Lalbagh Fort and a boat on the Buriganga. Then the agent wants to save the file.
+Every one of those changes on her screen comes from a separate message.
 
-Before it does, it sends two messages:
+<p align="center"><img src="diagrams/03-turn.png" width="560" alt="A sequence. The app sends session/prompt. The agent sends tool_call and tool_call_update for reading saved-places.txt, then for writing dhaka-plan.docx, then two agent_message_chunk pieces of the plan. Last, it answers request 3 with stopReason end_turn."></p>
 
-1. **A progress note:** "Starting: Save dhaka-plan.docx." This needs no reply. The app can show a row with a spinner.
-2. **A question:** "May I save dhaka-plan.docx?" with two buttons, **Allow once** and **Reject**. This one is request number **91**, and the agent will not continue until it gets an answer.
+- **`tool_call`** says the agent is starting an action, such as reading a file. The app draws a new row with a spinner.
+- **`tool_call_update`** changes that same row, for example from "pending" to "completed". Each action has its own ID, so the app knows which row to update.
+- **`agent_message_chunk`** carries the next piece of the answer. The app adds each piece to the end of the text, which is why the plan appears word by word.
+- **The response** to the original question comes last. It holds a single field, `stopReason`, which is `end_turn` when the agent finished normally.
 
-So two requests are now open at once. Request 7 is the relay's: "plan my weekend." Request 91 is the agent's: "may I save?" The agent is the one asking this time.
+The plan isn't inside that last message. It arrived earlier, in the chunks, and the final response only says the turn is over. An app that saved only the final response would know the work finished and have no copy of the work.
 
 <details>
-<summary><strong>Under the hood · the progress note and the question</strong></summary>
+<summary><strong>Under the hood · the messages of one turn</strong></summary>
 
-The progress note is a notification. It has no `id`.
-
-```json
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"tool_call","toolCallId":"save-1","title":"Save dhaka-plan.docx","kind":"edit","status":"pending"}}}
-```
-
-`save-1` names this action. Later updates for `save-1` should change the same row on screen, not add a new one.
-
-The question is a request from the agent to the relay:
+The question:
 
 ```json
-{
-  "jsonrpc": "2.0",
-  "id": 91,
-  "method": "session/request_permission",
-  "params": {
-    "sessionId": "s-dhaka",
-    "toolCall": { "toolCallId": "save-1", "title": "Save dhaka-plan.docx" },
-    "options": [
-      { "optionId": "allow-once",  "name": "Allow once", "kind": "allow_once" },
-      { "optionId": "reject-once", "name": "Reject",     "kind": "reject_once" }
-    ]
-  }
-}
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"70d3b0a7-…","prompt":[{"type":"text","text":"Plan a weekend in Dhaka from my saved places. Save it as dhaka-plan.docx."}]}}
 ```
 
-Each identifier has one job.
+A few of the updates. They are notifications, so they have no `id`:
 
-| Identifier | Tells the relay |
+```json
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-…","update":{"sessionUpdate":"tool_call","toolCallId":"read-1","title":"Read saved-places.txt","kind":"read","status":"pending"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-…","update":{"sessionUpdate":"tool_call_update","toolCallId":"read-1","status":"completed"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-…","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Day 1: Lalbagh Fort, "}}}}
+```
+
+The end of the turn, with the same `id` as the question:
+
+```json
+{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}
+```
+
+Other values of `stopReason` are `max_tokens` (the answer hit its length limit), `max_turn_requests` (the agent hit its limit of steps), `refusal` (the agent declined) and `cancelled` (Maya pressed Stop). The full list of update types also includes `agent_thought_chunk` for the agent's reasoning and `plan` for a to-do list of steps ([Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn), [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls)).
+
+</details>
+
+## Same question, three agents
+
+To see how much the agents really have in common, we gave Claude Code, Codex and Kiro CLI the same folder and the same question: "Read saved-places.txt. How many places does it list?" The file had five lines, and we recorded every message each agent sent back.
+
+<p align="center"><img src="diagrams/04-three-agents.png" width="560" alt="Real runs. Claude Code ran ls, read the file, replied in one piece and ended. Codex thought, wrote a short note in four pieces, read the file, thought again, replied in four pieces and ended. Kiro CLI ran one command, replied in two pieces and ended, and also sent 27 Kiro-only messages."></p>
+
+All three answered "5 places" and ended with `end_turn`, but each one took different steps:
+
+- **Claude Code** first listed the folder's contents, then read the file and replied in one piece.
+- **Codex** sent its reasoning as `agent_thought_chunk` updates, said what it was about to do, read the file, and sent its reply in four small pieces.
+- **Kiro CLI** ran one command and replied in two pieces. It also sent 27 extra messages whose names start with `_kiro/`, such as `_kiro/mcp/status`.
+
+The trip planner didn't need special code for any of them. Every step arrived as one of the same few message types, so the app drew each agent's work the same way. The `_kiro/` messages are **extensions**: ACP reserves names that start with an underscore for an agent's own extras. These ones were notifications, and an app should ignore notifications it doesn't recognise ([Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)).
+
+<details>
+<summary><strong>Under the hood · what each agent said at hello</strong></summary>
+
+These are the real `initialize` answers from our test runs, cut down to the fields that matter here.
+
+| Field | Claude Code | Codex | Kiro CLI |
+| --- | --- | --- | --- |
+| `protocolVersion` | 1 | 1 | 1 |
+| `loadSession` | true | true | true |
+| Images in questions | yes | yes | yes |
+| Sign-in methods offered | none | API key, ChatGPT | none |
+| Session ID looks like | `70d3b0a7-60e3-…` | `01a298b1-c824-…` | `sess_d9197145-…` |
+
+Codex lists two ways to sign in, which an app can show as a sign-in screen. On our test machine, the other two were already signed in and listed none. The session IDs have different shapes because each agent makes its own, and the app should treat them as opaque text.
+
+</details>
+
+## What happens when Maya switches
+
+Claude Code wrote the plan, but it has too much walking. Maya switches the dropdown to **Codex** and types: "Read dhaka-plan.docx and cut the walking."
+
+Behind the dropdown, the app repeats the three steps with Codex: it starts the Codex program, says hello, opens a new session in the same folder, `C:\Trips\Dhaka`, and sends Maya's question. Codex answers with its own session ID, `01a298b1-…`. The app keeps the Claude Code session too, so Maya could switch back later.
+
+<p align="center"><img src="diagrams/05-switch.png" width="560" alt="The trip planner connects to Claude Code, session 70d3b0a7, which remembers Plan my weekend, and to Codex, session 01a298b1, which remembers Cut the walking. There is no link between the two chats. Both read and write the same C:\Trips\Dhaka folder."></p>
+
+Codex doesn't remember anything Maya told Claude Code, for three reasons:
+
+- **The chat lives inside the agent.** Each agent keeps the history of its own sessions. The app only holds the session ID, which is a name, not the conversation.
+- **ACP has no "copy this chat" message.** Reloading a conversation with `session/load` works only with the agent that created it. Codex can't load a Claude Code session.
+- **The agents may not even share a model.** Claude Code and Codex run on AI models from different companies, so there is no shared memory to draw on.
+
+What Codex does have is the folder. Its first message in the trace is a `tool_call` that reads `dhaka-plan.docx`, which is how it learns what Claude Code planned. If the important facts live in files, the next agent can always read them.
+
+An app can also help directly. It can put a short recap, or the full text of a file, into the first question it sends the new agent. The `embeddedContext` feature that all three agents reported at hello allows exactly that.
+
+<details>
+<summary><strong>Under the hood · switching, and handing over a file</strong></summary>
+
+The Codex connection starts from the beginning, with its own numbering. Request `1` is its `initialize`, and request `3` is Maya's question:
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"C:\\Trips\\Dhaka","mcpServers":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021"}}
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"01a298b1-…","prompt":[{"type":"text","text":"Read dhaka-plan.docx and cut the walking."}]}}
+```
+
+Each connection keeps its own request numbers, so an app talking to two agents can see `id: 3` from both. It has to track requests per connection.
+
+To hand the new agent a file directly, the app can add a `resource` block to the question. The agent then gets the file's text without having to read it:
+
+```json
+{"type":"resource","resource":{"uri":"file:///C:/Trips/Dhaka/notes.txt","mimeType":"text/plain","text":"Too much walking on day 1."}}
+```
+
+See [Content](https://agentclientprotocol.com/protocol/v1/content) and [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup).
+
+</details>
+
+## Stopping and coming back
+
+Two other moments matter when you switch agents often.
+
+- **Maya presses Stop** because the plan is going the wrong way. The app sends `session/cancel` with the session ID. The agent stops its work and answers the open question with `stopReason: "cancelled"`. Stopping doesn't undo work that already finished, so a file the agent saved before the Stop is still in the folder.
+- **Maya closes the app and opens it tomorrow.** The app starts Claude Code again and sends `session/load` with yesterday's session ID. Because Claude Code said `loadSession: true` at hello, it replays the old conversation as updates, and the app rebuilds the chat on screen. A replayed "saved the file" is a record of what happened, not a request to save it again.
+
+<details>
+<summary><strong>Under the hood · cancel and load</strong></summary>
+
+```json
+{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"70d3b0a7-…"}}
+{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}
+{"jsonrpc":"2.0","id":4,"method":"session/load","params":{"sessionId":"70d3b0a7-…","cwd":"C:\\Trips\\Dhaka","mcpServers":[]}}
+```
+
+`session/cancel` is a notification, so it gets no reply of its own. The agent answers the original `session/prompt` instead. For `session/load`, the agent sends the whole history as `session/update` messages and answers request 4 only when the replay is finished. An app must call `session/load` only if the agent reported `loadSession: true` ([Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn), [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup)).
+
+</details>
+
+## Try it with the trace
+
+Open the [trace](trace.jsonl). Lines 1–12 are the Claude Code connection and lines 13–23 are the Codex connection.
+
+1. Find the two `session/new` lines. Both use the same `cwd`, and each gets a different `sessionId`.
+2. Cover the last line of the Claude Code part. You can still read the plan, but you can't prove the turn finished.
+3. Now uncover it and cover the `agent_message_chunk` lines above it. You can prove the turn finished, but the plan is gone.
+
+## A quick reference
+
+| Message | Sent by | What it does |
+| --- | --- | --- |
+| `initialize` | App | Says hello and agrees on a version and features |
+| `session/new` | App | Opens a conversation in a folder and gets a session ID |
+| `session/prompt` | App | Sends a question and starts a turn |
+| `session/update` | Agent | Reports progress: actions, answer pieces, reasoning |
+| `stopReason` | Agent | Ends the turn, in the answer to `session/prompt` |
+| `session/cancel` | App | Asks the agent to stop the current turn |
+| `session/load` | App | Reopens an old conversation with the same agent |
+
+## What's next
+
+| Part | Question it answers |
 | --- | --- |
-| `s-dhaka` | Which conversation |
-| `7` | Which request is still waiting for "finished" |
-| `save-1` | Which progress row to update |
-| `91` | Which question Maya is answering |
-
-See [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls).
-
-</details>
-
-## 08:50 · Why the phone stayed silent
-
-Maya's phone should buzz now. In the first version of the relay, it doesn't.
-
-The first relay was written to do one thing at a time. It sent request 7, then waited for the answer to 7. While it waited, it didn't look at anything else. Request 91 arrived and sat unread.
-
-That left two programs waiting for each other:
-
-- the agent was waiting for an answer to 91,
-- and the relay was waiting for an answer to 7.
-
-The fix is to change how the relay listens. It must read **every** message the moment it arrives and sort it, even while it is waiting for something else.
-
-<p align="center"><img src="diagrams/03-dispatcher.png" width="560" alt="An incoming message is sorted by whether it has an id and a method. A reply wakes the code waiting for it. An update goes to the screen. A question goes to Maya while the reader keeps reading."></p>
-
-- A **reply** wakes up whatever was waiting for it.
-- An **update** goes straight to Maya's screens.
-- A **question** goes to Maya, and the relay goes back to reading at once. It never sits and waits for a person.
-
-That sorting loop is called a **dispatcher**. With it in place, request 91 reaches Maya's phone while request 7 stays open.
-
-<p align="center"><img src="diagrams/04-turn.png" width="560" alt="The relay sends request 7. The agent sends updates, then request 91. The relay answers 91 with Allow once while 7 is still open. More updates follow, then the agent answers 7 with end_turn."></p>
-
-Look at the two bars on the sides. Request 91 opens and closes while request 7 is still open. That's normal in ACP, and the relay has to expect it.
-
-<details>
-<summary><strong>Under the hood · the bug and the dispatcher</strong></summary>
-
-The first relay, in three lines:
-
-```python
-send(prompt)                        # request 7
-reply = read_until_response(7)      # stuck here; request 91 is never read
-handle_other_messages()
-```
-
-The dispatcher:
-
-```python
-async for message in connection:
-    if is_response(message):          # id, no method
-        resolve_outgoing_request(message)
-    elif is_notification(message):    # method, no id
-        enqueue_session_update(message)
-    else:                             # method and id: a request for us
-        schedule_incoming_request(message)
-```
-
-The last line hands the question to a separate task and returns to the loop. If the only reader waited for Maya's finger, every other conversation on that connection would freeze too.
-
-Three things to test even with an [ACP library](https://agentclientprotocol.com/libraries/python):
-
-- Register a request before you send it. A fast agent can reply before your next line runs.
-- Track your requests and the agent's requests separately. The agent may also use `7` for one of its own.
-- Keep each conversation's events in order. If "finished" overtakes queued text, Maya sees "Done" next to an empty answer.
-
-</details>
-
-## 08:50 again · Allow once
-
-With the fixed relay, the phone buzzes. Maya is in the taxi. She checks the folder and the file name, and taps **Allow once**.
-
-The relay sends her choice to the agent, tagged with 91 so the agent knows which question it answers. Request 91 is now closed. Request 7 is still open, because the agent hasn't finished.
-
-This works because the relay and the agent run on a server, not on her laptop. The laptop was only one way in. If the laptop had been running both programs, closing it would have stopped everything, however good her phone signal.
-
-<details>
-<summary><strong>Under the hood · the reply, and how the phone reaches the relay</strong></summary>
-
-```json
-{"jsonrpc":"2.0","id":91,"result":{"outcome":{"outcome":"selected","optionId":"allow-once"}}}
-```
-
-The relay sends back the `optionId` the agent offered for that button. A different agent might use different IDs, so the relay returns what it received and never guesses.
-
-How the phone talks to the relay is our design, not ACP. In ours, the phone fetches the conversation over HTTPS, a secure WebSocket carries live updates while the app is open, and a push notification wakes it when it isn't. Part 3 builds this and covers the network and sign-in setup.
-
-</details>
-
-## 09:05 · Two screens, one question
-
-At the gate, Maya opens her laptop to check email. The laptop wakes up still showing the old dialog: "May I save dhaka-plan.docx?" Out of habit, she clicks **Allow once** again.
-
-The agent asked one question. It must get exactly one answer.
-
-<p align="center"><img src="diagrams/05-race.png" width="560" alt="The phone sends Allow once and the woken laptop sends Allow once from an old dialog. The relay checks request 91. The first answer to arrive sends one reply. The later one finds the question already answered and is ignored."></p>
-
-The relay keeps a record of every open question. The first valid answer it records closes the question, and only that one goes to the agent. The laptop's click arrives second, finds the question already answered, and the laptop's screen refreshes to show the decision. If the two screens had disagreed, the same rule would decide: the first answer recorded wins.
-
-<details>
-<summary><strong>Under the hood · first answer wins</strong></summary>
-
-The relay creates a one-time `decision_id` for request 91. Before accepting an answer, it checks the signed-in user, the project, the live connection and the options the agent offered. Then it makes one conditional update:
-
-```sql
-UPDATE decisions
-SET state = 'decided', option_id = :choice
-WHERE decision_id = :decision
-  AND state = 'pending'
-RETURNING decision_id;
-```
-
-Only the handler that gets a row back sends the ACP reply.
-
-One gap remains. If the server loses power between recording the choice and sending it, the relay knows what Maya chose but not whether the agent received it. For a trip plan, that is an annoyance. For an agent that changes records, it is the question that matters most.
-
-</details>
-
-## 09:10 · The plan arrives, then "finished"
-
-The save completes. The spinner next to "Save dhaka-plan.docx" turns into a check mark. Then the plan appears on Maya's screens in pieces:
-
-> Day 1: Old Dhaka, Lalbagh Fort and a biryani lunch. Saved to dhaka-plan.docx.
-
-Last, the agent answers request 7. That answer contains one thing:
-
-```json
-{"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn"}}
-```
-
-Look for the plan in it. It isn't there. The plan came earlier, as updates. "Finished" only says the turn is over.
-
-That has a practical consequence. A relay that saved only the final answer would have proof the work finished and no copy of the work.
-
-At 09:15 Maya opens the browser and asks, "Can we swap day 2 and day 3?" That starts a new turn in the same conversation, `s-dhaka`, and the agent remembers the plan.
-
-<details>
-<summary><strong>Under the hood · the last two updates</strong></summary>
-
-```json
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"tool_call_update","toolCallId":"save-1","status":"completed"}}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Day 1: Old Dhaka, Lalbagh Fort and a biryani lunch. Saved to dhaka-plan.docx."}}}}
-```
-
-A longer answer arrives as many `agent_message_chunk` updates, added in order. See [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn).
-
-</details>
-
-## 09:20 · Same question, different agent
-
-Boarding is delayed. Maya opens the dropdown from Part 1, picks Codex, and asks the same question.
-
-<p align="center"><img src="diagrams/06-three-sessions.png" width="560" alt="The relay connects to three agents, each with its own conversation: s-dhaka for Kiro CLI, which knows Maya&#x27;s first request, and empty conversations for Codex and Claude Code."></p>
-
-Behind the dropdown, the relay repeats the morning's steps with Codex: hello, open a conversation, send the request. Codex may support different features. For example, it might not be able to reload old conversations, so the relay checks what each agent says and hides what that agent can't do.
-
-Codex knows nothing about her conversation with Kiro CLI. Conversations don't move between agents. If Maya wants Codex to build on the first plan, she pastes a summary into her new request. That has an upside: she decides exactly what the second agent sees.
-
-Comparing the answers is also a cheap check. If all three agents put Lalbagh Fort on day 1, that is a mild signal. If only one recommends a particular restaurant, she can look it up before she goes.
-
-## When something stops halfway
-
-Not every turn ends neatly. Four different things can stop, and each needs a different response.
-
-<p align="center"><img src="diagrams/07-recovery.png" width="560" alt="Four cases: the phone lost signal, Maya pressed Stop, the agent program exited, and you can&#x27;t tell what finished."></p>
-
-- **Her phone loses signal** on the jet bridge. Nothing is lost, because the conversation lives on the server. When the phone reconnects, the relay sends it everything it missed.
-- **She presses Stop** because the plan is heading the wrong way. The relay tells the agent to cancel. The agent stops and answers request 7 with "cancelled" instead of "finished." Any open question closes, and its buttons disappear from every screen. Stopping doesn't undo work that already finished.
-- **The agent program crashes.** The relay restarts it. If the agent said at hello that it can reload conversations, the relay asks it to reload `s-dhaka`, and the history comes back. A replayed "saved the file" is a record. It is not permission to save again.
-- **Nobody can tell what finished.** Check the real result before retrying. Here, that means looking in the trips folder for `dhaka-plan.docx` and opening it. The conversation tells you what the agent meant to do. The folder tells you what happened.
-
-<details>
-<summary><strong>Under the hood · cancel and reload</strong></summary>
-
-- **Stop** is a `session/cancel` notification with the session ID. The agent then answers the original `session/prompt` with `stopReason: "cancelled"`. Any open `session/request_permission` must be answered with the `cancelled` outcome.
-- **Reload** is a `session/load` request with the saved `sessionId`, the `cwd` and the `mcpServers`. The agent replays the conversation as `session/update` notifications before it answers, so the relay must rebuild the screen without adding duplicates.
-- **Reconnecting screens** is the relay's job, not ACP's. If you number events to track what each screen has seen, those numbers belong to your relay.
-
-See [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) and [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup).
-
-</details>
-
-## Back to Maya
-
-Maya boards with a plan on her phone. Here is what each part did:
-
-- **ACP** gave the relay and each agent the same messages: a labeled question with real buttons, progress that updates in place, and a clear "finished."
-- **The relay** kept the conversation alive on a server, sent the question to whichever screen she had, and accepted exactly one answer.
-- **The dispatcher** kept reading while she decided. That was the missing piece behind Part 1's silent phone.
-- **The dropdown** gave her a second and third opinion, each in its own conversation.
-
-ACP didn't make any agent's plan right. It made each agent's work visible and each decision Maya's to make.
-
-## Next up · Build the relay
-
-In [Part 3](../03-hands-on/README.md), you run a small Python relay with a web page. The relay lives in a file called `bridge.py`. You start with a simulated agent, so you can reproduce the silent phone without an account, then answer from a second screen.
-
-Until then, try one thing with the [trace](trace.jsonl). Cover the last line. Can you read the plan? Can you prove the turn finished? Now uncover it and cover the line above. Your answers swap.
-
-### Protocol references
-
-[ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) · [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) · [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) · [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) · [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
+| **1. [Switch the agent](../01-bridge/README.md)** | How can one app switch between agents? |
+| **2. This article** | What does the app actually say to the agent, and why doesn't the next agent remember? |
+| **3. [Lab: one app, three agents](../03-hands-on/README.md)** | Can I try it with real agents? |
+| **4. Switch the screen** | Can I start on my laptop and carry on from my phone? |
+| **5. [How it's built](../04-design/README.md)** | How is the lab designed? |
 
 ---
 
-[Previous · Part 1](../01-bridge/README.md) | [Next · Part 3 hands-on lab](../03-hands-on/README.md)
+*Sources: [ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [Transports](https://agentclientprotocol.com/protocol/v1/transports) · [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) · [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) · [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) · [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) · [Content](https://agentclientprotocol.com/protocol/v1/content) · [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility) · [JSON-RPC 2.0](https://www.jsonrpc.org/specification)*

@@ -1,11 +1,23 @@
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"authMethods":[]}}
-{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/work/dhaka-trip","mcpServers":[]}}
-{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s-dhaka"}}
-{"jsonrpc":"2.0","id":7,"method":"session/prompt","params":{"sessionId":"s-dhaka","prompt":[{"type":"text","text":"Plan a weekend in Dhaka from my saved places. Save it as dhaka-plan.docx."}]}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"tool_call","toolCallId":"save-1","title":"Save dhaka-plan.docx","kind":"edit","status":"pending"}}}
-{"jsonrpc":"2.0","id":91,"method":"session/request_permission","params":{"sessionId":"s-dhaka","toolCall":{"toolCallId":"save-1","title":"Save dhaka-plan.docx"},"options":[{"optionId":"allow-once","name":"Allow once","kind":"allow_once"},{"optionId":"reject-once","name":"Reject","kind":"reject_once"}]}}
-{"jsonrpc":"2.0","id":91,"result":{"outcome":{"outcome":"selected","optionId":"allow-once"}}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"tool_call_update","toolCallId":"save-1","status":"completed"}}}
-{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-dhaka","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Day 1: Old Dhaka, Lalbagh Fort and a biryani lunch. Saved to dhaka-plan.docx."}}}}
-{"jsonrpc":"2.0","id":7,"result":{"stopReason":"end_turn"}}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"trip-planner","version":"0.1"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"embeddedContext":true}},"agentInfo":{"name":"@agentclientprotocol/claude-agent-acp","title":"Claude Agent","version":"0.118.0"},"authMethods":[]}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"C:\\Trips\\Dhaka","mcpServers":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195"}}
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","prompt":[{"type":"text","text":"Plan a weekend in Dhaka from my saved places. Save it as dhaka-plan.docx."}]}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","update":{"sessionUpdate":"tool_call","toolCallId":"read-1","title":"Read saved-places.txt","kind":"read","status":"pending"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","update":{"sessionUpdate":"tool_call_update","toolCallId":"read-1","status":"completed"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","update":{"sessionUpdate":"tool_call","toolCallId":"write-1","title":"Write dhaka-plan.docx","kind":"edit","status":"pending"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","update":{"sessionUpdate":"tool_call_update","toolCallId":"write-1","status":"completed"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Day 1: Lalbagh Fort, "}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"70d3b0a7-60e3-4919-b479-3494f3255195","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"biryani in Old Dhaka and a Buriganga boat ride. Saved the plan to dhaka-plan.docx."}}}}
+{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"trip-planner","version":"0.1"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"embeddedContext":true}},"agentInfo":{"name":"@agentclientprotocol/codex-acp","title":"Codex","version":"2.16.1"},"authMethods":[{"id":"api-key","name":"API Key"},{"id":"chat-gpt","name":"ChatGPT"}]}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"C:\\Trips\\Dhaka","mcpServers":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021"}}
+{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021","prompt":[{"type":"text","text":"Read dhaka-plan.docx and cut the walking."}]}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021","update":{"sessionUpdate":"tool_call","toolCallId":"read-1","title":"Read dhaka-plan.docx","kind":"read","status":"in_progress"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021","update":{"sessionUpdate":"tool_call_update","toolCallId":"read-1","status":"completed"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021","update":{"sessionUpdate":"tool_call","toolCallId":"write-1","title":"Write dhaka-plan.docx","kind":"edit","status":"in_progress"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021","update":{"sessionUpdate":"tool_call_update","toolCallId":"write-1","status":"completed"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"01a298b1-c824-7252-9adf-e2c8e6af8021","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I grouped each day by neighborhood, so you cross the city once instead of twice."}}}}
+{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}

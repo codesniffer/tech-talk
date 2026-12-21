@@ -144,7 +144,7 @@ A shared folder and one ACP app remove that pasting. In Part 3 you'll try it you
 | Part | Question it answers |
 | --- | --- |
 | **1. This article** | How can one app switch between agents? |
-| **2. What happens when you switch** | What does the app actually say to the agent, and why doesn't the next agent remember? |
+| **2. [What happens when you switch](../02-protocol/README.md)** | What does the app actually say to the agent, and why doesn't the next agent remember? |
 | **3. Lab: one app, three agents** | Can I try it with real agents? |
 | **4. Switch the screen** | Can I start on my laptop and carry on from my phone? |
 | **5. How it's built** | How is the lab designed? |

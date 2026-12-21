@@ -14,13 +14,18 @@ This series explores how applications exchange messages with AI agents. Read in 
 - [What else could you build with ACP?](01-bridge/README.md#what-else-could-you-build-with-acp)
 - [One agent writes, another reviews](01-bridge/README.md#one-agent-writes-another-reviews)
 
-## [Part 2 — What Really Happens When You Talk to an AI Agent?](02-protocol/README.md)
+## [Part 2 — What Happens When You Switch Agents? The Messages Behind ACP](02-protocol/README.md)
 
-**Intermediate · 12 min · 7 figures · Optional technical boxes**
+**Intermediate · 10 min · 5 figures · Optional technical boxes**
 
-Follow Maya's Dhaka trip plan through 11 messages. See why her phone stayed silent, how a relay fixes it, what happens when two screens answer the same question, and how switching agents works.
+Follow the messages between the trip planner and each agent: starting the agent, the three setup steps, one turn, and what happens when Maya switches from Claude Code to Codex. Includes real runs of Claude Code, Codex and Kiro CLI answering the same question.
 
-[Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/04-turn.png)
+- [The app starts the agent](02-protocol/README.md#the-app-starts-the-agent)
+- [One question, one turn](02-protocol/README.md#one-question-one-turn)
+- [Same question, three agents](02-protocol/README.md#same-question-three-agents)
+- [What happens when Maya switches](02-protocol/README.md#what-happens-when-maya-switches)
+
+[Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/03-turn.png)
 
 ## [Part 3 — Build an ACP Relay You Can Answer From Your Phone](03-hands-on/README.md)
 
