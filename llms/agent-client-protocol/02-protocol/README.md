@@ -14,7 +14,7 @@ In this part, we replay that morning. Each section starts with what Maya sees, t
 
 Three kinds of program take part.
 
-![Terminal, phone and browser talk to a relay over a web API. The relay talks ACP to Kiro CLI directly, to Codex through codex-acp, and to Claude Code through claude-agent-acp.](diagrams/01-relay.png)
+<p align="center"><img src="diagrams/01-relay.png" width="620" alt="Terminal, phone and browser talk to a relay over a web API. The relay talks ACP to Kiro CLI directly, to Codex through codex-acp, and to Claude Code through claude-agent-acp."></p>
 
 - **Maya's screens.** Her terminal, phone and browser. They talk only to the relay.
 - **The relay.** A small server that keeps her conversation alive and passes messages in both directions. To the agent, it is the app. It speaks ACP.
@@ -30,7 +30,7 @@ Maya types in her terminal:
 
 On the server, the relay starts the agent and they get acquainted. It takes four short steps, all before her request goes anywhere.
 
-![Four steps before the first prompt: initialize, authenticate if needed, session/new for /work/dhaka-trip returning s-dhaka, and session/prompt.](diagrams/02-setup.png)
+<p align="center"><img src="diagrams/02-setup.png" width="620" alt="Four steps before the first prompt: initialize, authenticate if needed, session/new for /work/dhaka-trip returning s-dhaka, and session/prompt."></p>
 
 1. **Hello.** The two programs agree on a protocol version and say which optional features they support. This agent says it can reload old conversations.
 2. **Sign-in, if needed.** This agent is already signed in, so the step is skipped.
@@ -146,7 +146,7 @@ That left two programs waiting for each other:
 
 The fix is to change how the relay listens. It must read **every** message the moment it arrives and sort it, even while it is waiting for something else.
 
-![An incoming message is sorted by whether it has an id and a method. A reply wakes the code waiting for it. An update goes to the screen. A question goes to Maya while the reader keeps reading.](diagrams/03-dispatcher.png)
+<p align="center"><img src="diagrams/03-dispatcher.png" width="620" alt="An incoming message is sorted by whether it has an id and a method. A reply wakes the code waiting for it. An update goes to the screen. A question goes to Maya while the reader keeps reading."></p>
 
 - A **reply** wakes up whatever was waiting for it.
 - An **update** goes straight to Maya's screens.
@@ -154,7 +154,7 @@ The fix is to change how the relay listens. It must read **every** message the m
 
 That sorting loop is called a **dispatcher**. With it in place, request 91 reaches Maya's phone while request 7 stays open.
 
-![The relay sends request 7. The agent sends updates, then request 91. The relay answers 91 with Allow once while 7 is still open. More updates follow, then the agent answers 7 with end_turn.](diagrams/04-turn.png)
+<p align="center"><img src="diagrams/04-turn.png" width="620" alt="The relay sends request 7. The agent sends updates, then request 91. The relay answers 91 with Allow once while 7 is still open. More updates follow, then the agent answers 7 with end_turn."></p>
 
 Look at the two bars on the sides. Request 91 opens and closes while request 7 is still open. That's normal in ACP, and the relay has to expect it.
 
@@ -218,7 +218,7 @@ At the gate, Maya opens her laptop to check email. The laptop wakes up still sho
 
 The agent asked one question. It must get exactly one answer.
 
-![The phone sends Allow once and the woken laptop sends Allow once from an old dialog. The relay checks request 91. The first answer to arrive sends one reply. The later one finds the question already answered and is ignored.](diagrams/05-race.png)
+<p align="center"><img src="diagrams/05-race.png" width="620" alt="The phone sends Allow once and the woken laptop sends Allow once from an old dialog. The relay checks request 91. The first answer to arrive sends one reply. The later one finds the question already answered and is ignored."></p>
 
 The relay keeps a record of every open question. The first valid answer it records closes the question, and only that one goes to the agent. The laptop's click arrives second, finds the question already answered, and the laptop's screen refreshes to show the decision. If the two screens had disagreed, the same rule would decide: the first answer recorded wins.
 
@@ -275,7 +275,7 @@ A longer answer arrives as many `agent_message_chunk` updates, added in order. S
 
 Boarding is delayed. Maya opens the dropdown from Part 1, picks Codex, and asks the same question.
 
-![The relay connects to three agents, each with its own conversation: s-dhaka for Kiro CLI, which knows Maya's first request, and empty conversations for Codex and Claude Code.](diagrams/06-three-sessions.png)
+<p align="center"><img src="diagrams/06-three-sessions.png" width="620" alt="The relay connects to three agents, each with its own conversation: s-dhaka for Kiro CLI, which knows Maya&#x27;s first request, and empty conversations for Codex and Claude Code."></p>
 
 Behind the dropdown, the relay repeats the morning's steps with Codex: hello, open a conversation, send the request. Codex may support different features. For example, it might not be able to reload old conversations, so the relay checks what each agent says and hides what that agent can't do.
 
@@ -287,7 +287,7 @@ Comparing the answers is also a cheap check. If all three agents put Lalbagh For
 
 Not every turn ends neatly. Four different things can stop, and each needs a different response.
 
-![Four cases: the phone lost signal, Maya pressed Stop, the agent program exited, and you can't tell what finished.](diagrams/07-recovery.png)
+<p align="center"><img src="diagrams/07-recovery.png" width="620" alt="Four cases: the phone lost signal, Maya pressed Stop, the agent program exited, and you can&#x27;t tell what finished."></p>
 
 - **Her phone loses signal** on the jet bridge. Nothing is lost, because the conversation lives on the server. When the phone reconnects, the relay sends it everything it missed.
 - **She presses Stop** because the plan is heading the wrong way. The relay tells the agent to cancel. The agent stops and answers request 7 with "cancelled" instead of "finished." Any open question closes, and its buttons disappear from every screen. Stopping doesn't undo work that already finished.

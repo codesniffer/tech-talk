@@ -16,7 +16,7 @@ The answer is good. It suggests a day in Old Dhaka with a visit to Lalbagh Fort,
 
 Now the real work starts. Maya copies the plan into her Notes app. She opens her calendar and types in the dates. She texts a friend the highlights. Then she remembers her saved places list, so she pastes that into the chat and asks for a revised plan. Then she copies the revision into Notes again.
 
-![The chat assistant suggests a plan, and Maya copies it into Notes, Calendar and a text message.](diagrams/01-courier.png)
+<p align="center"><img src="diagrams/01-courier.png" width="620" alt="The chat assistant suggests a plan, and Maya copies it into Notes, Calendar and a text message."></p>
 
 Look at who did the carrying. **The AI did the thinking, and Maya did the legwork.** She was the courier between the chat box and everything else.
 
@@ -30,7 +30,7 @@ Think of a travel agent versus a guidebook. A guidebook tells you what to do. A 
 
 An agent doesn't float in the air, though. Some program has to show Maya what it is doing. We'll call that program **the app** (the technical name is the *client*). Here is the cast:
 
-![You, the app and the travel agent, connected by arrows.](diagrams/02-roles.png)
+<p align="center"><img src="diagrams/02-roles.png" width="620" alt="You, the app and the travel agent, connected by arrows."></p>
 
 - **You** give instructions and make decisions.
 - **The app** shows progress and asks you questions. It might be a terminal, a web page or a phone screen.
@@ -53,7 +53,7 @@ To Maya, that is clearly a question. To the app, it is a sentence like any other
 
 What the app needs is a message that is **labeled** as a question, with the choices attached. The app then draws two buttons without reading any English.
 
-![The app sends the request, the agent reports progress, asks to save the file, Maya allows it once, and the agent confirms.](diagrams/03-approval.png)
+<p align="center"><img src="diagrams/03-approval.png" width="620" alt="The app sends the request, the agent reports progress, asks to save the file, Maya allows it once, and the agent confirms."></p>
 
 Look at the brown arrows in the middle. The agent sent a question while it was still working on Maya's request, and Maya's answer went back before the job finished. Normal chat doesn't work that way. In chat, you speak and the AI answers. Here, **either side can speak first.** Remember that, because Part 2 depends on it.
 
@@ -65,13 +65,13 @@ Maya uses Kiro CLI in her terminal. Her partner likes Codex. A colleague swears 
 
 Without a shared language, every screen needs custom code for every agent. That is 3 × 3 = 9 separate links, each with its own labels for "progress," "question" and "done." Adding a fourth agent means building three more.
 
-![Terminal, Browser and Phone each connected to Kiro CLI, Codex and Claude Code, nine links in total.](diagrams/04-pairings.png)
+<p align="center"><img src="diagrams/04-pairings.png" width="620" alt="Terminal, Browser and Phone each connected to Kiro CLI, Codex and Claude Code, nine links in total."></p>
 
 The **Agent Client Protocol (ACP)** replaces that tangle with one shared set of labels and one order of conversation. A screen learns ACP once. An agent learns ACP once. Any screen then works with any agent. (The [ACP introduction](https://agentclientprotocol.com/get-started/introduction) describes the same goal.)
 
 You've seen this idea before. A travel plug adapter does it for wall sockets. The [Language Server Protocol (LSP)](https://microsoft.github.io/language-server-protocol/) did it years earlier so any code editor could understand any programming language, and ACP's [own documentation](https://agentclientprotocol.com/get-started/introduction) compares itself to LSP. The project is backed by Zed and JetBrains.
 
-![Left: a charger, a travel adapter and a wall socket. Right: a terminal app, ACP, and three agents. Claude Code and Codex are tagged "via adapter" and Kiro CLI "built in".](diagrams/05-socket-analogy.png)
+<p align="center"><img src="diagrams/05-socket-analogy.png" width="620" alt="Left: a charger, a travel adapter and a wall socket. Right: a terminal app, ACP, and three agents. Claude Code and Codex are tagged &quot;via adapter&quot; and Kiro CLI &quot;built in&quot;."></p>
 
 ### What if an agent doesn't speak ACP yet?
 
@@ -127,7 +127,7 @@ It carries the same `id`, 91, so the agent knows which question Maya answered. T
 
 Once screens and agents share a language, you can build something Maya will like: a **dropdown**.
 
-![A trip planner screen with an Agent dropdown listing Kiro CLI, Codex and Claude Code, a prompt, and a reply.](diagrams/06-dropdown.png)
+<p align="center"><img src="diagrams/06-dropdown.png" width="620" alt="A trip planner screen with an Agent dropdown listing Kiro CLI, Codex and Claude Code, a prompt, and a reply."></p>
 
 Maya asks Kiro CLI for the Dhaka plan, then switches the dropdown to Codex and asks the same question. Then she tries Claude Code. The screen doesn't change. Only the worker behind it does.
 
@@ -139,7 +139,7 @@ One honest caveat: **switching agents starts a fresh conversation.** Codex doesn
 
 The dropdown changes the agent. Maya also wants to change the screen: start at her desk, approve from her phone, and read the result on a bigger display. Here is how that should go.
 
-![08:30 start in the terminal, 08:35 the laptop closes, 08:50 approve on the phone, 09:15 read the plan in the browser.](diagrams/07-journey.png)
+<p align="center"><img src="diagrams/07-journey.png" width="620" alt="08:30 start in the terminal, 08:35 the laptop closes, 08:50 approve on the phone, 09:15 read the plan in the browser."></p>
 
 At 08:30 she asks Kiro CLI to plan the weekend. At 08:35 she closes her laptop to head to the airport. At 08:50 her phone buzzes with the question about saving the file, and she taps **Allow once**. At 09:15 she opens the browser, reads the finished plan, and asks a follow-up in the same conversation.
 
@@ -151,7 +151,7 @@ Who made that possible? **Not ACP by itself.** ACP carries messages between one 
 
 We'll call that server **the relay.** Think of a hotel front desk. Guests come and go, but the desk keeps your messages and hands them to you wherever you are. The relay does that for Maya's conversation. To the agent, it looks like the app, so it speaks ACP. To Maya's phone and browser, it looks like an ordinary website.
 
-![Left: you use a desktop app that speaks ACP to the agent. Right: a browser or phone talks to a server relay, which speaks ACP to the agent.](diagrams/08-who-speaks-acp.png)
+<p align="center"><img src="diagrams/08-who-speaks-acp.png" width="620" alt="Left: you use a desktop app that speaks ACP to the agent. Right: a browser or phone talks to a server relay, which speaks ACP to the agent."></p>
 
 Compare the two columns. The link between the ACP client and the agent is the same in both. What changes is where the client runs. **You can use ACP without a relay.** You add one when you want to switch screens.
 
@@ -159,7 +159,7 @@ Compare the two columns. The link between the ACP client and the agent is the sa
 
 Maya's agent has two separate conversations going on:
 
-![Maya's screen connects to the agent over ACP. The agent connects to the cloud model over the provider's API, which is not ACP.](diagrams/09-model-hop.png)
+<p align="center"><img src="diagrams/09-model-hop.png" width="620" alt="Maya&#x27;s screen connects to the agent over ACP. The agent connects to the cloud model over the provider&#x27;s API, which is not ACP."></p>
 
 ACP covers only the first connection. The second is the agent talking to the model provider over the internet. Two things follow.
 
@@ -186,7 +186,7 @@ Think of a phone call where both people are silent, each waiting for the other t
 
 If Maya opens the app on her phone, she sees only a "working on it" wheel, called a spinner, turning forever.
 
-![Maya's phone, the relay and the agent. The relay sends the request, the agent asks to save the file, but the relay never passes the question on, so the phone stays silent.](diagrams/10-both-waiting.png)
+<p align="center"><img src="diagrams/10-both-waiting.png" width="620" alt="Maya&#x27;s phone, the relay and the agent. The relay sends the request, the agent asks to save the file, but the relay never passes the question on, so the phone stays silent."></p>
 
 Part 2 follows that exact exchange message by message, finds the bug, and fixes it.
 
