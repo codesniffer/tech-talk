@@ -182,15 +182,15 @@ They check that the simulator reads and writes the folder, that a second chat se
 
 ## What's next
 
-Your trip planner runs on one computer and you use it from one browser. But the relay already keeps every chat alive on its own, whichever page is open. In Part 4 you'll use that to start on your laptop and carry on from your phone.
+Your trip planner runs on one computer and you use it from one browser. But the relay already keeps every chat alive on its own, whichever page is open. In [Part 4](../04-screens/README.md) you'll use that to start on your laptop and carry on from your phone.
 
 | Part | Question it answers |
 | --- | --- |
 | **1. [Switch the agent](../01-bridge/README.md)** | How can one app switch between agents? |
 | **2. [What happens when you switch](../02-protocol/README.md)** | What does the app actually say to the agent, and why doesn't the next agent remember? |
 | **3. This lab** | Can I try it with real agents? |
-| **4. Switch the screen** | Can I start on my laptop and carry on from my phone? |
-| **5. [How it's built](../04-design/README.md)** | How is the lab designed? |
+| **4. [Switch the screen](../04-screens/README.md)** | Can I start on my laptop and carry on from my phone? |
+| **5. [How it's built](../05-design/README.md)** | How is the lab designed? |
 
 ---
 

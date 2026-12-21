@@ -4,7 +4,7 @@ How do AI tools work, and how can you check their answers? TechTalk explores the
 
 ## Agent Client Protocol series
 
-[Part 1 · Switch the agent](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What happens when you switch](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Lab: one app, three agents](llms/agent-client-protocol/03-hands-on/README.md) | [Part 4 · How the lab is built](llms/agent-client-protocol/04-design/README.md)
+[Part 1 · Switch the agent](llms/agent-client-protocol/01-bridge/README.md) | [Part 2 · What happens when you switch](llms/agent-client-protocol/02-protocol/README.md) | [Part 3 · Lab: one app, three agents](llms/agent-client-protocol/03-hands-on/README.md) | [Part 4 · Switch the screen](llms/agent-client-protocol/04-screens/README.md) | [Part 5 · How the lab is built](llms/agent-client-protocol/05-design/README.md)
 
 Start with a weekend trip to Dhaka, then follow the protocol messages behind switching agents. In Part 3, run the [Python lab](llms/agent-client-protocol/03-hands-on/lab/README.md) and switch between a simulator, Claude Code, Codex and Kiro CLI in one trip folder.
 

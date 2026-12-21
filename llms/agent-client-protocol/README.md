@@ -37,14 +37,23 @@ Follow the messages between the trip planner and each agent: starting the agent,
 - [Switch to a second agent](03-hands-on/README.md#switch-to-a-second-agent)
 - [What we saw with real agents](03-hands-on/README.md#what-we-saw-with-real-agents)
 
-## [Part 4 — How the ACP Lab Is Built](04-design/README.md)
+## [Part 4 — Switch the Screen: Start on Your Laptop, Carry On From Your Phone](04-screens/README.md)
+
+**Hands-on · 20–30 minutes · Uses the Part 3 lab**
+
+See where the chat really lives, pair a phone on the same Wi-Fi, and carry on from it. The walkthrough uses the simulator, with optional runs for Claude Code or Codex.
+
+- [Where the chat lives](04-screens/README.md#where-the-chat-lives)
+- [Pair your phone](04-screens/README.md#pair-your-phone)
+- [With Claude Code or Codex](04-screens/README.md#with-claude-code-or-codex)
+
+## [Part 5 — How the ACP Lab Is Built](05-design/README.md)
 
 **Design notes · 15 min · 4 figures**
 
-The high-level and low-level design of the Part 3 lab: the desktop and phone browsers, the Python relay, the agents behind it and the files they write.
+The high-level and low-level design of the lab: the desktop and phone browsers, the Python relay, the agents behind it and the files they write.
 
-- [The lab at a glance](04-design/diagrams/01-system.png)
-- [Inside the Python relay](04-design/diagrams/02-relay.png)
-- [One turn with an approval](04-design/diagrams/03-turn.png)
-- [Pairing a phone](04-design/diagrams/04-pairing.png)
-
+- [The lab at a glance](05-design/diagrams/01-system.png)
+- [Inside the Python relay](05-design/diagrams/02-relay.png)
+- [One turn with an approval](05-design/diagrams/03-turn.png)
+- [Pairing a phone](05-design/diagrams/04-pairing.png)

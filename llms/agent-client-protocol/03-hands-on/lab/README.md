@@ -73,7 +73,7 @@ The tests exercise the simulator, the saved Word file, reading the plan back fro
 
 ## Connect a phone
 
-Part 4 of the series covers this in detail. The steps below are the reference.
+[Part 4 of the series](../../04-screens/README.md) walks through this with screenshots. The steps below are the reference.
 
 **Same home Wi-Fi?** Start with the camera and browser on your phone. You don’t need an SSH app for this mode. Your phone must be able to reach the computer, and the browser must accept its HTTPS certificate. If your browser can’t verify it, use the Tailscale or SSH option below.
 
