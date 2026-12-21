@@ -27,11 +27,15 @@ Follow the messages between the trip planner and each agent: starting the agent,
 
 [Download the example trace](02-protocol/trace.jsonl) · [See the message sequence](02-protocol/diagrams/03-turn.png)
 
-## [Part 3 — Build an ACP Relay You Can Answer From Your Phone](03-hands-on/README.md)
+## [Part 3 — Lab: One App, Three Agents, One Folder](03-hands-on/README.md)
 
 **Hands-on · 30–45 minutes · Python 3.11+**
 
-[Open the lab](03-hands-on/lab/README.md) to reproduce the silent phone, answer from a second screen and test two screens answering at once. A simulator runs without a provider account. A live-agent exercise is optional.
+[Open the lab](03-hands-on/lab/README.md) to plan Maya's weekend with one agent, switch to another and see what carries over. A simulator runs without an AI account. The optional second half repeats the story with real Claude Code, Codex and Kiro CLI runs.
+
+- [What runs when you start the lab](03-hands-on/README.md#what-runs-when-you-start-the-lab)
+- [Switch to a second agent](03-hands-on/README.md#switch-to-a-second-agent)
+- [What we saw with real agents](03-hands-on/README.md#what-we-saw-with-real-agents)
 
 ## [Part 4 — How the ACP Lab Is Built](04-design/README.md)
 

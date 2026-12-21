@@ -1,4 +1,4 @@
-"""Integration test using a temporary loopback port and two simulator sessions."""
+"""Integration test using a temporary loopback port and simulator sessions in one trip folder."""
 import asyncio
 from pathlib import Path
 import tempfile
@@ -20,22 +20,26 @@ async def test(folder):
                 return await client.post("/" + action, headers=headers, json=data)
 
             assert (await post("new", mode="codex")).status == 400
+            asks = (await (await post("new", mode="sim", ask=True)).json())["key"]
             second = (await (await post("new", mode="sim")).json())["key"]
-            assert (await post("run", key=first.key, prompt="Plan the weekend")).status == 200
+            assert (await post("run", key=asks, prompt="Plan the weekend")).status == 200
             for _ in range(100):
                 data = await (await client.get("/sessions", headers=headers)).json()
-                if data[0]["decisions"]:
+                chats = {c["key"]: c for c in data["chats"]}
+                if chats[asks]["decisions"]:
                     break
                 await asyncio.sleep(.01)
-            assert len(data) == 2 and not data[1]["history"]
-            decision = next(iter(data[0]["decisions"]))
+            assert len(chats) == 3 and not chats[second]["history"]
+            assert data["folder"] == str(folder) and [f["name"] for f in data["files"]] == ["saved-places.csv"]
+            decision = next(iter(chats[asks]["decisions"]))
             assert (await post("decide", key=second, decision=decision, choice="allow-once")).status == 409
-            results = await asyncio.gather(*(post("decide", key=first.key, decision=decision,
+            results = await asyncio.gather(*(post("decide", key=asks, decision=decision,
                                                   choice=v) for v in ("allow-once", "reject-once")))
             assert sorted(r.status for r in results) == [200, 409]
-            assert first.state["events"].count("→ response #91") == 1
+            ask_chat = workspace.chats[asks]
+            assert ask_chat.state["events"].count("→ response #92") == 1
             assert (await post("close", key=second)).status == 200
-            print("Passed: authentication, confirmation, chat isolation and competing replies")
+            print("Passed: authentication, confirmation, shared folder, chat isolation and competing replies")
     finally:
         await workspace.close()
 
