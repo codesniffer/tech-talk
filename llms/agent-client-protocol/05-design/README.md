@@ -1,10 +1,10 @@
 # How the ACP Lab Is Built
 
-**Part 4 of 4 · Design notes · For readers who finished Part 3 · 15 min · 4 figures**
+**Part 5 of 5 · Design notes · For readers who finished Parts 3 and 4 · 15 min · 4 figures**
 
-[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · What happens when you switch](../02-protocol/README.md) | [Part 3 · Lab: one app, three agents](../03-hands-on/README.md) | **Part 4 · Design**
+[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · What happens when you switch](../02-protocol/README.md) | [Part 3 · Lab: one app, three agents](../03-hands-on/README.md) | [Part 4 · Switch the screen](../04-screens/README.md) | **Part 5 · Design**
 
-In Part 3 you ran a small relay, closed a tab in the middle of a question, and answered it from your phone. This part opens the box. It describes what each piece does, how the pieces talk, and why the code makes the choices it does.
+In Parts 3 and 4 you ran a small relay, switched agents in one trip folder, and carried a chat from your laptop to your phone. This part opens the box. It describes what each piece does, how the pieces talk, and why the code makes the choices it does.
 
 The design has two halves. The [high-level design](#high-level-design) gives one section to each piece: the two browsers, the Python relay, the agents and the files. The [low-level design](#low-level-design) goes into the relay's state, its routes, its rules for races and failures, and the tests that check them. Every file named here is in the [lab folder](../03-hands-on/lab/).
 
@@ -221,4 +221,4 @@ Each of these is a good next project.
 
 ---
 
-[Back to Part 3](../03-hands-on/README.md) · [Open the lab](../03-hands-on/lab/README.md) · [Browse the series](../README.md)
+[Back to Part 4](../04-screens/README.md) · [Open the lab](../03-hands-on/lab/README.md) · [Browse the series](../README.md)
