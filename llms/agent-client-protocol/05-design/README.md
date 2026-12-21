@@ -1,37 +1,36 @@
-# How the ACP Lab Is Built
+# How the ACP Lab Is Built: Design Notes
 
-**Part 5 of 5 · Design notes · For readers who finished Parts 3 and 4 · 15 min · 4 figures**
-
-[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · What happens when you switch](../02-protocol/README.md) | [Part 3 · Lab: one app, three agents](../03-hands-on/README.md) | [Part 4 · Switch the screen](../04-screens/README.md) | **Part 5 · Design**
+**Part 5 of 5** in the [Agent Client Protocol series](../README.md) · Design notes · 15 min · 4 figures · For readers who finished Parts 3 and 4
 
 In Parts 3 and 4 you ran a small relay, switched agents in one trip folder, and carried a chat from your laptop to your phone. This part opens the box. It describes what each piece does, how the pieces talk, and why the code makes the choices it does.
 
-The design has two halves. The [high-level design](#high-level-design) gives one section to each piece: the two browsers, the Python relay, the agents and the files. The [low-level design](#low-level-design) goes into the relay's state, its routes, its rules for races and failures, and the tests that check them. Every file named here is in the [lab folder](../03-hands-on/lab/).
+The design has two halves. The [high-level design](#high-level-design) gives one section to each piece: the two browsers, the Python relay, the agents and the trip folder. The [low-level design](#low-level-design) goes into the relay's state, its routes, its rules for races and failures, and the tests that check them. Every file named here is in the [lab folder](../03-hands-on/lab/).
 
 ---
 
 ## High-level design
 
-<p align="center"><img src="diagrams/01-system.png" width="560" alt="Five layers. A desktop browser and a phone browser at the top connect to one Python relay. The relay talks ACP over standard input and output to three kinds of agent: the simulator, codex-acp and claude-agent-acp. The simulator works only on the chat folder. The two real adapters also reach a model provider through the CLI&#x27;s own login."></p>
+<p align="center"><img src="diagrams/01-system.png" width="560" alt="A laptop browser and a phone browser connect to one Python relay, over HTTP on 127.0.0.1:8765 and over HTTPS on port 8766 after pairing. The relay talks ACP over stdio to four kinds of agent: the simulator, Claude Code through claude-agent-acp, Codex through codex-acp, and Kiro CLI through kiro-cli acp. All four work in one shared trip folder. The three real agents also call their model provider with the CLI&#x27;s own login."></p>
 
-The lab has one rule that shapes everything else: **the relay owns the conversation, and screens only look at it.** A browser never talks to an agent. It sends requests to the relay and draws whatever the relay says the chat looks like now. That's why closing a tab can't lose a question.
+The lab has one rule that shapes everything else: **the relay owns the conversation, and screens only look at it.** A browser never talks to an agent. It sends requests to the relay and draws whatever the relay says the chat looks like now. That's why closing a tab can't lose a chat or a question.
 
 | Piece | File | Runs where | Talks to | Holds |
 | --- | --- | --- | --- | --- |
-| Desktop browser | `index.html` | Your computer | Relay, HTTP + WebSocket on `127.0.0.1:8765` | Nothing that matters. It can be closed at any time. |
+| Laptop browser | `index.html` | Your computer | Relay, HTTP + WebSocket on `127.0.0.1:8765` | Nothing that matters. It can be closed at any time. |
 | Phone browser | `index.html` (same file) | Your phone | Relay, HTTPS + WSS on port `8766`, after pairing | Nothing that matters. |
 | Python relay | `bridge.py`, `pairing.py` | Your computer | Every screen; one agent process per chat | All chat state, in memory |
-| Simulator agent | `agent.py` | A child process of the relay | The relay, over stdio | One scripted session |
-| Codex | `codex-acp` adapter + Codex CLI | A child process of the relay | The relay over stdio; OpenAI through the CLI's login | The agent's own session |
+| Simulator agent | `agent.py` | A child process of the relay | The relay, over stdio | Its own session's memory |
 | Claude Code | `claude-agent-acp` adapter + Claude Code | A child process of the relay | The relay over stdio; Anthropic through the CLI's login | The agent's own session |
-| Chat folder | a temporary folder per chat | Your computer | The agent working in it | `saved-places.csv`, `dhaka-plan.docx` |
+| Codex | `codex-acp` adapter + Codex CLI | A child process of the relay | The relay over stdio; OpenAI through the CLI's login | The agent's own session |
+| Kiro CLI | `kiro-cli acp`, no adapter | A child process of the relay | The relay over stdio; Kiro through the CLI's login | The agent's own session |
+| Trip folder | `lab/trip`, or `--folder PATH` | Your computer | Every agent, as its working folder | `saved-places.csv`, `dhaka-plan.docx` |
 
-### Desktop browser
+### Laptop browser
 
-The dashboard is one HTML file with plain JavaScript and no framework. It does three jobs:
+The trip planner page is one HTML file with plain JavaScript and no framework. It does three jobs:
 
 1. **Sign in with the private link.** The relay prints a link such as `http://127.0.0.1:8765/#<token>`. The token sits after `#`, so the browser never sends it in a request line. The page copies it into `sessionStorage` and then removes it from the address bar.
-2. **Listen.** It opens a WebSocket to `/events` and sends the token as its first message. From then on, every message is a full snapshot of all chats. The page redraws from the snapshot. It never patches its own copy, so it can't drift out of step.
+2. **Listen.** It opens a WebSocket to `/events` and sends the token as its first message. From then on, every message is a full snapshot: the trip folder, its files and every chat. The page redraws from the snapshot. It never patches its own copy, so it can't drift out of step.
 3. **Act.** Buttons become `POST` requests: `/new`, `/run`, `/decide`, `/cancel` and `/close`, each with `Authorization: Bearer <token>`.
 
 If the socket drops, the page shows "Reconnecting…" and tries again after 1.5 seconds. Unsent text is kept per chat, so switching chats doesn't erase a half-written message.
@@ -40,7 +39,7 @@ If the socket drops, the page shows "Reconnecting…" and tries again after 1.5 
 
 The phone loads the **same** `index.html` from a second listener that the relay opens only while you pair. The page notices it was loaded over HTTPS and switches to phone mode. There is no separate phone app and no SSH.
 
-Pairing grants the phone a secret of its own. The phone never sees the desktop token. Its secret stops working when you disconnect or after one hour, whichever comes first. The [pairing section](#pairing-a-phone) shows the steps.
+Pairing grants the phone a secret of its own. The phone never sees the laptop token. Its secret stops working when you disconnect or after one hour, whichever comes first. The [pairing section](#pairing-a-phone) shows the steps, and [Part 4](../04-screens/README.md) walks through them with screenshots.
 
 Over Wi-Fi the listener uses a temporary self-signed certificate, valid for one day. The page shows its SHA-256 fingerprint so you can compare it. With Tailscale Serve, the listener binds only to loopback and Tailscale provides the certificate.
 
@@ -48,7 +47,7 @@ Over Wi-Fi the listener uses a temporary self-signed certificate, valid for one 
 
 The relay is an [aiohttp](https://docs.aiohttp.org/) server, started by `python bridge.py`. It is an **ACP client**: it starts each agent, sends it [`initialize` and `session/new`](https://agentclientprotocol.com/protocol/v1/session-setup), and then forwards prompts and answers. Toward the screens it is a small web server.
 
-Inside, it keeps one `Workspace` for the whole lab and one `Bridge` for each chat. Each `Bridge` owns exactly one agent process. Two chats never share an agent, a folder or a pending question. The [low-level design](#inside-the-relay) explains each field.
+Inside, it keeps one `Workspace` for the whole lab and one `Bridge` for each chat. Each `Bridge` owns exactly one agent process and one ACP session. Two chats share the trip folder, but never an agent, a session or a pending question. That split is the whole idea of [Part 1](../01-bridge/README.md): switch the agent, keep the work. The [low-level design](#inside-the-relay) explains each field.
 
 `pairing.py` is a separate class because it controls a second network listener with its own lifetime. The relay creates it, and it reuses the relay's routes for the phone.
 
@@ -56,19 +55,22 @@ Inside, it keeps one `Workspace` for the whole lab and one `Bridge` for each cha
 
 The relay starts every agent the same way: a child process whose standard input and output carry ACP messages, one JSON object per line ([JSON-RPC 2.0](https://www.jsonrpc.org/specification)). What runs behind that pipe differs.
 
-- **Simulator (`agent.py`).** About 100 lines of Python. It always asks for permission before it saves, it never calls a model, and it writes `dhaka-plan.docx` using only the standard library. It exists so the lab works without any account, and so tests get the same answer every time.
-- **Codex.** The relay runs [`codex-acp`](https://www.npmjs.com/package/@agentclientprotocol/codex-acp/v/2.16.1). The adapter translates ACP into calls to the [Codex CLI](https://developers.openai.com/codex/cli/) agent and uses the login created by `codex login`.
+- **Simulator (`agent.py`).** About 200 lines of Python that never call a model. It plans from `saved-places.csv`, writes `dhaka-plan.docx` with only the standard library, reads that file back to swap two days, and remembers only what was said in its own session. It writes without asking, like most real agents. With `--ask`, which the tests use, it sends `session/request_permission` before every write. It exists so the lab works without any account, and so tests get the same answer every time.
 - **Claude Code.** The relay runs [`claude-agent-acp`](https://www.npmjs.com/package/@agentclientprotocol/claude-agent-acp/v/0.118.1), which drives [Claude Code](https://code.claude.com/docs/en/quickstart) with the login created by `claude auth login`.
+- **Codex.** The relay runs [`codex-acp`](https://www.npmjs.com/package/@agentclientprotocol/codex-acp/v/2.16.1). The adapter translates ACP into calls to the [Codex CLI](https://developers.openai.com/codex/cli/) agent and uses the login created by `codex login`.
+- **Kiro CLI.** Kiro speaks ACP itself, so the relay runs [`kiro-cli acp`](https://kiro.dev/docs/cli/acp/) directly, with the login created by `kiro-cli login`. It also sends notifications whose names start with `_kiro/`. ACP reserves the underscore for extensions, and the relay ignores the ones it doesn't know.
 
-The relay prefers an adapter already installed on your `PATH`. Otherwise it fetches the pinned version with `npx --yes --ignore-scripts`, which skips install scripts.
+For Claude Code and Codex, the relay prefers an adapter already installed on your `PATH`. Otherwise it fetches the pinned version with `npx --yes --ignore-scripts`, which skips install scripts.
 
-The relay tells every agent `clientCapabilities: {}`. In ACP terms, the client offers no file or terminal services, so **the agent reads and writes files itself** in its working folder. That's why a real agent can save without asking: it already has access, and asking is its own choice. Part 3 showed this with Codex and Claude Code.
+The relay tells every agent `clientCapabilities: {}`. In ACP terms, the client offers no file or terminal services, so **the agent reads and writes files itself** in its working folder. That's why a real agent can save without asking: it already has access, and asking is its own choice. Part 3 showed this with all three real agents. Kiro CLI did ask once, in Part 4, and the relay showed its question on every screen.
 
-### Files on disk
+### The trip folder
 
-When the lab starts, it creates one temporary folder. Each chat gets a subfolder named after its random chat key, with a fresh copy of `saved-places.csv`. That subfolder becomes the agent's working folder (`cwd`). The whole temporary folder is deleted when the relay stops.
+Every chat uses one folder as its working folder (`cwd`): `lab/trip` by default, or the path given with `--folder`. On first start the relay creates it with a copy of `saved-places.csv`. It is not deleted when the lab stops, so the next run picks up the same plan. Delete it to start over.
 
-A working folder is **not** a sandbox. A real agent with shell access can reach anything your user account can. That's why Part 3 asks for a restricted test environment.
+Sharing the folder is what lets the next agent continue the work. In Part 3, Codex read the plan Claude Code wrote, and Kiro CLI read Codex's version. Each agent's chat history stays in its own session.
+
+A working folder is **not** a sandbox. A real agent with shell access can reach anything your user account can. In Part 3, Claude Code and Kiro CLI both wrote files to `/tmp`, outside the trip folder. That's why the lab asks for a restricted test environment.
 
 ---
 
@@ -76,13 +78,14 @@ A working folder is **not** a sandbox. A real agent with shell access can reach 
 
 ### Inside the relay
 
-<p align="center"><img src="diagrams/02-relay.png" width="560" alt="The relay&#x27;s layers. An aiohttp app with an auth middleware sits on top. Below it, one Workspace holds the token, a map of chat keys to Bridges, and one queue per open screen. Each Bridge holds an agent process, pending requests, the current turn, pending decisions and the chat state."></p>
+<p align="center"><img src="diagrams/02-relay.png" width="560" alt="The relay&#x27;s layers. An aiohttp app with an auth middleware sits on top. Below it, one Workspace holds the trip folder, the token, a map of chat keys to Bridges and one queue per open screen, and builds the snapshot. Each Bridge holds an agent process, pending requests, the current turn, pending decisions, the last messageId and the chat state. Both agents get the same cwd but a session of their own."></p>
 
 **Workspace** (one per lab run)
 
 | Field | Meaning |
 | --- | --- |
-| `token` | 32 random bytes, URL-safe. The desktop's only credential. |
+| `folder` | The trip folder, shared by every chat. |
+| `token` | 32 random bytes, URL-safe. The laptop's only credential. |
 | `chats` | Chat key (16 hex characters) → `Bridge`. At most eight. |
 | `screens` | One queue per connected WebSocket, shared by every `Bridge`. |
 
@@ -94,9 +97,10 @@ A working folder is **not** a sandbox. A real agent with shell access can reach 
 | `pending` | Request id → future, for requests the relay is waiting on (`initialize`, `session/new` and the start-up check). |
 | `turn` | The id of the running `session/prompt`, or nothing. One turn at a time per chat. |
 | `state["decisions"]` | Random key → a permission request the agent is waiting on. |
-| `state` | What screens see: status, title, history, streamed text, tool calls and the last 60 message labels. |
+| `message`, `split` | The last `messageId`, and whether a tool call arrived since. Either one starts a new paragraph in the answer. |
+| `state` | What screens see: agent name and version, session ID, status, title, history, streamed text, tool calls and the last 60 message labels. |
 
-Request ids are simple numbers. Ids 1 to 3 are used at start-up, and prompts count up from 7. The simulator numbers its own permission requests from 91, so `#91` in the log is always the agent's question, never a prompt.
+Request ids are simple numbers. Ids 1 to 3 are used at start-up, and prompts count up from 7. The agent numbers its own requests separately: Kiro CLI's first permission request was `#1`, and the simulator with `--ask` starts above 90. The relay never mixes the two, because a reply to the relay has no `method`, and a request from the agent always has one.
 
 ### Routes
 
@@ -104,34 +108,36 @@ Request ids are simple numbers. Ids 1 to 3 are used at start-up, and prompts cou
 | --- | --- | --- | --- |
 | `GET /` | Any screen | — | Serves `index.html`. No token needed. |
 | `GET /events` | Any screen | First message: the token | WebSocket. Sends a full snapshot now and after every change. |
-| `GET /sessions` | Tests, scripts | — | The same snapshot as JSON. |
-| `POST /new` | A screen | `mode`, `confirm` | Creates a chat. Live modes need `confirm: true`. |
+| `GET /sessions` | Tests, scripts | — | The same snapshot as JSON: `folder`, `files` and `chats`. |
+| `POST /new` | A screen | `mode` (`sim`, `claude`, `codex`, `kiro`), `confirm`, `ask` | Creates a chat. Live modes need `confirm: true`. `ask: true` makes the simulator ask before writing. |
 | `POST /run` | A screen | `key`, `prompt` (1–8,000 characters) | Starts a turn. Returns 409 if one is already running. |
 | `POST /decide` | A screen | `key`, `decision`, `choice` | Answers one permission request. |
 | `POST /cancel` | A screen | `key` | Cancels the running turn. |
 | `POST /close` | A screen | `key` | Ends an idle chat on every screen. |
-| `POST /start`, `/approve`, `/stop`, `/status` | Desktop only | varies | Controls phone pairing. |
+| `POST /start`, `/approve`, `/stop`, `/status` | Laptop only | varies | Controls phone pairing. |
 | `POST /pair` | Phone only | `ticket` or `secret` | Redeems the invitation, then polls for approval. |
 
 Every request passes one middleware first:
 
-- **Host check.** The desktop listener accepts only `127.0.0.1:8765` or `localhost:8765`. The phone listener accepts only its own host. This blocks [DNS rebinding](https://en.wikipedia.org/wiki/DNS_rebinding).
+- **Host check.** The laptop listener accepts only `127.0.0.1:8765` or `localhost:8765`. The phone listener accepts only its own host. This blocks [DNS rebinding](https://en.wikipedia.org/wiki/DNS_rebinding).
 - **Bearer token** on every route except `/`, `/events` and `/pair`. Tokens are compared in constant time.
 - **Origin check** on `/events` and `/pair`. A page from another site can't open the socket.
 - **Response headers.** `Cache-Control: no-store` and `X-Frame-Options: DENY` on every reply. Request bodies are capped at 64 KB.
 
-### One turn with an approval
+### A turn where the agent asks
 
-<p align="center"><img src="diagrams/03-turn.png" width="560" alt="A sequence diagram with four columns: desktop, relay, agent and phone. The desktop posts /run. The relay sends session/prompt #7. The agent sends a tool call, then request_permission #91. The relay sends a &quot;Needs review&quot; snapshot to both screens. The phone posts /decide. The relay answers #91. The agent writes the file, reports the tool call completed and ends turn #7. Both screens get a &quot;Complete&quot; snapshot."></p>
+Most turns have no question: the agent sends updates and then ends the turn, as in [Part 2](../02-protocol/README.md#one-question-one-turn). This one, from a real Kiro CLI run in Part 4, shows the harder case.
+
+<p align="center"><img src="diagrams/03-turn.png" width="560" alt="A sequence with four columns: laptop, relay, Kiro CLI and phone. The laptop posts /run. The relay sends session/prompt #7. Kiro sends a tool call, then request_permission #1. The relay sends a Needs review snapshot to both screens. The phone posts /decide with accept. The relay answers #1. Kiro reports the tool call completed and ends turn #7. Both screens get a Complete snapshot."></p>
 
 Messages from the agent go through one function, `dispatch`, which sorts them into four cases:
 
 1. **A reply to a pending request** completes its future.
 2. **A reply to the running turn** ends the turn. The stop reason (`end_turn`, `cancelled`, …) becomes the chat status, and the streamed text becomes the answer in history.
 3. **`session/request_permission`** becomes a decision card with a new random key. If no turn is running, or the start-up check is running, the relay answers `cancelled` at once.
-4. **`session/update`** adds text chunks to the reply and merges tool-call updates by `toolCallId`. Updates for another session, or after a cancel, are ignored.
+4. **`session/update`** adds text chunks to the reply and merges tool-call updates by `toolCallId`. A new `messageId`, or a tool call between two chunks, starts a new paragraph, so "…same name.I found…" can't happen. Updates for another session, or after a cancel, are ignored.
 
-Any other request from the agent gets JSON-RPC error `-32601` ("Unsupported method"). That matches the empty `clientCapabilities`.
+Any other request from the agent gets JSON-RPC error `-32601` ("Unsupported method"). That matches the empty `clientCapabilities`. Any other notification, such as Kiro's `_kiro/` messages, is ignored.
 
 ### Races and stale answers
 
@@ -159,7 +165,7 @@ Chats still running their start-up check are left out of snapshots, so a half-st
 - Every pending future fails, and open decisions are cleared.
 - The status becomes "Disconnected · restart the lab". New prompts get 409.
 
-**Start-up check (live agents only).** A working handshake does not prove the model is reachable, so the relay sends one more prompt: *"No tools. Reply with exactly ACP_OK."* The chat opens only if the reply ends with `ACP_OK` and the stop reason is `end_turn`. Some agents print a notice first, such as a model fallback, so the check doesn't demand an exact match. If it fails, the relay closes that agent, keeps every other chat, and shows a hint (install Node.js, or run the CLI's login command).
+**Start-up check (live agents only).** A working handshake does not prove the model is reachable, so the relay sends one more prompt: *"No tools. Reply with exactly ACP_OK."* The chat opens only if the reply ends with `ACP_OK` and the stop reason is `end_turn`. Some agents print a notice first, such as a model fallback, so the check doesn't demand an exact match. If it fails, the relay closes that agent, keeps every other chat, and shows a hint (install Node.js, or run the CLI's login command). The check prompt stays in the agent's session, which is why every real agent in Part 3 answered "What did I ask you before?" with `ACP_OK`.
 
 **Closing the lab.** The relay closes each agent's input and waits 2 seconds. If the agent is still running, it sends terminate and waits 3 more seconds, then kills it.
 
@@ -175,14 +181,13 @@ Chats still running their start-up check are left out of snapshots, so a half-st
 | Token after opening a socket | 5 s | `/events` |
 | WebSocket heartbeat | 15 s | `/events` |
 | Message log per chat | last 60 lines | `Bridge.log` |
-| Stall exercise | 4 s, then cancel | `--stall` |
 | Phone invitation | 120 s | `Pairing` |
 | Paired phone | 1 hour | `Pairing` |
 | Phone certificate | 1 day | `tls_for` |
 
 ### Pairing a phone
 
-<p align="center"><img src="diagrams/04-pairing.png" width="560" alt="Four states in a row: off, invited, pending and connected. The computer&#x27;s POST /start moves off to invited, which shows a QR code for 120 seconds. The phone&#x27;s POST /pair with the ticket moves invited to pending, which shows six digits. The computer&#x27;s POST /approve moves pending to connected, which lasts one hour. POST /stop or a timeout returns to off, closes the listener and closes phone sockets with code 1008."></p>
+<p align="center"><img src="diagrams/04-pairing.png" width="560" alt="Four states in a row: off, invited, pending and connected. The laptop&#x27;s /start moves off to invited, which shows a QR code for 120 seconds. The phone&#x27;s /pair with the ticket moves invited to pending, which shows six digits. The laptop&#x27;s /approve moves pending to connected, which lasts one hour. /stop or a timeout returns to off, closes the listener and closes phone sockets with code 1008."></p>
 
 1. **Start.** You choose a private Wi-Fi address (10.x, 172.16–31.x or 192.168.x) or a `*.ts.net` Tailscale name. The relay opens port 8766 and makes a QR code for `https://<host>/#pair=<ticket>`.
 2. **Redeem.** The phone posts the ticket once. The ticket is then deleted, so the same QR code can't be used twice. The phone receives a six-digit code and a secret.
@@ -196,13 +201,17 @@ Pairing actions on the computer share one lock, so a double click can't start tw
 
 | Behaviour | Test | Agent |
 | --- | --- | --- |
-| Allow saves a real `.docx`; an unknown choice and a second answer are refused | `test_lab.py · test_approval` | Simulator |
-| Cancel ends the turn and voids the old card; reject writes nothing | `test_lab.py · test_cancel_and_reject` | Simulator |
-| A changed CSV changes the plan (closed days, repeats, swap) | `test_lab.py · test_changed_places` | Simulator |
-| A withheld approval is cancelled after 4 s | `test_lab.py · test_bounded_stall` | Simulator |
-| A handshake alone doesn't open a live chat; a notice before `ACP_OK` does | `test_lab.py · test_handshake_alone_is_not_enough` | Fake adapter |
+| A plan reads the CSV and writes a real `.docx`, with two completed tool calls | `test_lab.py · test_plan_writes_the_file` | Simulator |
+| A swap reads the plan back from the folder | `test_lab.py · test_swap_reads_the_plan_from_the_folder` | Simulator |
+| Each session remembers only its own messages | `test_lab.py · test_memory_is_per_session` | Simulator |
+| A changed CSV changes the plan (closed days, repeats) | `test_lab.py · test_changed_places` | Simulator |
+| Unknown requests get help; cancel needs a running turn | `test_lab.py · test_busy_and_cancel` | Simulator |
+| Allow writes, an unknown choice and a second answer are refused, cancel voids the card, reject writes nothing | `test_lab.py · test_approve_reject_and_late_answer` | Simulator with `--ask` |
+| A new `messageId` or a tool call starts a new paragraph | `test_lab.py · test_new_message_starts_a_new_paragraph` | — |
+| A second chat sees the first chat's files but not its messages | `test_lab.py · test_second_agent_sees_files_not_chat` | Two simulators |
+| A handshake alone doesn't open a live chat; a notice before `ACP_OK` does, for Claude Code, Codex and Kiro modes | `test_lab.py · test_handshake_alone_is_not_enough` | Fake adapter |
 | Invite → pending → connected → stop | `test_pairing.py · test_lifecycle` | — |
-| Token required, live mode needs confirmation, chats isolated, one of two answers wins | `check_api.py` | Simulator |
+| Token required, live mode needs confirmation, shared folder in the snapshot, chats isolated, one of two answers wins | `check_api.py` | Simulator |
 
 Run them from the lab folder with `python -m unittest` and `python check_api.py`. All of them use the simulator or a fake adapter, so they need no account and cost nothing.
 
@@ -212,7 +221,9 @@ Run them from the lab folder with `python -m unittest` and `python check_api.py`
 
 The lab is a teaching tool, and some choices keep it small on purpose:
 
-- **Memory only.** A restart forgets every chat. A real relay would store sessions and could replay history with [`session/load`](https://agentclientprotocol.com/protocol/v1/session-setup).
+- **Memory only.** A restart forgets every chat, though the trip folder stays. A real relay would store sessions and could replay history with [`session/load`](https://agentclientprotocol.com/protocol/v1/session-setup).
+- **No file locking.** Two chats can write `dhaka-plan.docx` at the same time, and the last write wins. The lab runs one turn per chat, and you usually use one agent at a time, but a production app would lock the file or give each agent a copy.
+- **No hand-over recap.** The next agent learns only from the files and your new message. An app could add a summary of the last chat to the first prompt, as Part 2 describes.
 - **One user.** Anyone with the token is you. There are no accounts or roles.
 - **No sandbox.** Agents run with your permissions. A production relay would run each agent in a container or a separate user account.
 - **No client file services.** Because the relay offers no `fs` capability, it can't show a file change or ask about it before the agent writes. It sees only what the agent chooses to report.
@@ -220,5 +231,15 @@ The lab is a teaching tool, and some choices keep it small on purpose:
 Each of these is a good next project.
 
 ---
+
+## The series
+
+| Part | Question it answers |
+| --- | --- |
+| **1. [Switch the agent](../01-bridge/README.md)** | How can one app switch between agents? |
+| **2. [What happens when you switch](../02-protocol/README.md)** | What does the app actually say to the agent, and why doesn't the next agent remember? |
+| **3. [Lab: one app, three agents](../03-hands-on/README.md)** | Can I try it with real agents? |
+| **4. [Switch the screen](../04-screens/README.md)** | Can I start on my laptop and carry on from my phone? |
+| **5. This article** | How is the lab designed? |
 
 [Back to Part 4](../04-screens/README.md) · [Open the lab](../03-hands-on/lab/README.md) · [Browse the series](../README.md)

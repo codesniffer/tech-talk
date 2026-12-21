@@ -2,7 +2,7 @@
 
 [TechTalk](../../) / [Large language models](../)
 
-This series explores how applications exchange messages with AI agents. Read in order or jump directly to a topic.
+This series explores how applications exchange messages with AI agents. Maya's Dhaka weekend runs through all five parts: switch the agent, see the messages, run the lab, switch the screen, and read the design. Read in order or jump directly to a topic.
 
 ## [Part 1 — One Trip, Three Agents: Switch Between Claude, ChatGPT and Kiro Without Starting Over](01-bridge/README.md)
 
@@ -47,13 +47,13 @@ See where the chat really lives, pair a phone on the same Wi-Fi, and carry on fr
 - [Pair your phone](04-screens/README.md#pair-your-phone)
 - [With Claude Code or Codex](04-screens/README.md#with-claude-code-or-codex)
 
-## [Part 5 — How the ACP Lab Is Built](05-design/README.md)
+## [Part 5 — How the ACP Lab Is Built: Design Notes](05-design/README.md)
 
 **Design notes · 15 min · 4 figures**
 
-The high-level and low-level design of the lab: the desktop and phone browsers, the Python relay, the agents behind it and the files they write.
+The high-level and low-level design of the lab: the laptop and phone browsers, the Python relay, the four agents behind it and the shared trip folder.
 
 - [The lab at a glance](05-design/diagrams/01-system.png)
 - [Inside the Python relay](05-design/diagrams/02-relay.png)
-- [One turn with an approval](05-design/diagrams/03-turn.png)
+- [A turn where the agent asks](05-design/diagrams/03-turn.png)
 - [Pairing a phone](05-design/diagrams/04-pairing.png)
