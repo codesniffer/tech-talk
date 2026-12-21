@@ -1,177 +1,197 @@
-# Build an ACP Relay You Can Answer From Your Phone
+# Lab: One App, Three Agents, One Folder
 
-**Part 3 of 4 · Hands-on lab · Allow 30–45 minutes**
+**Part 3 of 5** in the [Agent Client Protocol series](../README.md) · Hands-on · 30–45 minutes · Python 3.11+
 
-[Part 1 · Switch the agent](../01-bridge/README.md) | [Part 2 · What happens when you switch](../02-protocol/README.md) | **[Start the lab](lab/README.md#start)** · [Live agents](lab/README.md#codex-and-claude) · [Troubleshooting](lab/README.md#troubleshooting)
+[Start the lab](lab/README.md#start) · [Real agents](lab/README.md#claude-code-codex-and-kiro-cli) · [Troubleshooting](lab/README.md#troubleshooting)
 
-Open two browser tabs. In the first, ask an agent to plan Maya's weekend in Dhaka. When the agent asks for permission to save the plan, close that tab.
+*In [Part 1](../01-bridge/README.md), Maya switched from Claude Code to Codex to Kiro CLI in one app, and every agent worked on the same trip folder. In [Part 2](../02-protocol/README.md), we followed the messages behind that switch. Now you run the app yourself: plan the weekend with one agent, switch to another, and see for yourself what carries over and what doesn't.*
 
-What should happen to the question?
+You need a browser and either [uv](https://docs.astral.sh/uv/getting-started/installation/) or Python 3. The first half uses a built-in **simulator**, a small scripted agent that needs no AI account. The second half is optional and uses the real agents, if you have them.
 
-In [Part 1](../01-bridge/README.md), Maya's phone stayed silent at 08:50. In [Part 2](../02-protocol/README.md), we followed the messages and found why: the relay waited for "finished" while the agent waited for her answer. Today you run a small relay yourself. You'll reproduce the silent phone, watch the fix work, and answer the question from a second screen.
+## What runs when you start the lab
 
-The launchers use uv to set up Python and the lab dependencies. You'll need a browser, internet access on first launch, and either uv or Python 3. The simulator runs locally and reads one small CSV file of saved places. No AI account is required. If you already use a coding agent, you can try that near the end.
+The [lab folder](lab/) holds a small web app and the program behind it. When you start it, four things work together.
 
-## Meet the three pieces
+<p align="center"><img src="diagrams/01-lab.png" width="560" alt="The browser talks to the relay, bridge.py, over the web. The relay starts one agent per chat and talks ACP to it over a pipe: the simulator, Claude Code through claude-agent-acp, Codex through codex-acp, or Kiro CLI with kiro-cli acp. Every agent reads and writes the same trip folder, which holds saved-places.csv and dhaka-plan.docx."></p>
 
-[The lab folder](lab/) contains two Python programs and a web page. The relay starts the simulator for you.
+| Piece | File | What it does |
+| --- | --- | --- |
+| Trip planner page | [index.html](lab/index.html) | The chat screen you use in the browser. It never talks to an agent directly. |
+| Relay | [bridge.py](lab/bridge.py) | The ACP app from Part 2. It starts an agent for each chat, sends your questions and passes the agent's updates to the page. |
+| Simulator | [agent.py](lab/agent.py) | A scripted agent that speaks ACP. It reads and writes the trip folder like a real agent, but follows a fixed script with no AI model. |
+| Trip folder | `lab/trip/` | One folder that every chat works in. It starts with [saved-places.csv](lab/data/saved-places.csv), a list of eight invented places in three areas of Dhaka. |
 
-| Component | Its job |
-| --- | --- |
-| [Dashboard](lab/index.html) | Sends button clicks to the relay and shows the latest state |
-| [Relay](lab/bridge.py) | Acts as the ACP client, routes requests and keeps the conversation alive. The file is called `bridge.py`. |
-| [Simulator](lab/agent.py) | Plays the agent's role, asks before saving, and writes the plan to `dhaka-plan.docx` |
+The relay is called a relay because it passes messages in both directions: from the page to the agent, and from the agent back to every open page.
 
-The browser talks to the relay over HTTP and a WebSocket. The relay talks to the agent over standard input and output. Closing a browser tab breaks the first connection. The second one keeps going.
+## Start the lab
 
-We use a simulator because we want the same interruption every time. It follows a fixed script and builds the plan from the CSV file. There's no language model choosing the next step.
-
-## Beginner · Your first chat
-
-Download the repository and open the [lab folder](lab/README.md#start). On Windows double-click **Start.cmd**. On macOS double-click **Start.command**. On Linux run `sh Start.command`. With uv installed you can also use one command on all three platforms.
+Download the repository and open the [lab folder](lab/README.md#start). On Windows, double-click **Start.cmd**. On macOS, double-click **Start.command**. On Linux, run `sh Start.command`. With uv installed, one command works on all three.
 
 ```sh
 uv run --locked bridge.py
 ```
 
-The browser opens a chat workspace. The sidebar lists your conversations. Each one has an agent, a message history and its own copy of the saved places. We'll start with the simulator. You can add a live Codex or Claude Code chat later.
+The terminal prints two lines: the trip folder's location and a private link. The browser opens that link for you. Leave the terminal running, and stop the lab later with Ctrl+C.
 
-Open the private terminal link in a second tab. In the first tab choose **Plan the weekend** and press **Send**. Leave the question unanswered for a moment.
+The page has three areas. The chat is in the middle. The left side lists your chats under **Sessions** and the files in the trip folder under **Trip folder**. The line under the message box shows the agent's name and its session ID, the code from Part 2 that names this conversation.
 
-<p align="center"><img src="images/dashboard.png" width="640" alt="The desktop dashboard shows the request to save dhaka-plan.docx in the Dhaka weekend chat."></p>
+## Plan with the simulator
 
-Select **Inspect ACP**. The log shows how a question about one file reached your screen.
+The first chat is already a simulator chat.
 
-1. The relay and the agent agree on a protocol version.
-2. The agent opens a conversation for the sample folder.
-3. The relay sends the request to plan the weekend as request 7.
-4. The agent sends a progress update and asks for permission in request 91.
+1. Choose **Plan the weekend**, then **Send**.
+2. Watch two rows appear under the answer: "Read saved-places.csv" and "Write dhaka-plan.docx", each with a check mark.
+3. Look at the left side. `dhaka-plan.docx` is now in the trip folder.
 
-Find the same sequence in the [Part 2 trace](../02-protocol/trace.jsonl). The wording differs slightly. The order of the requests is what matters.
+Now choose **Inspect ACP**. This shows every message between the relay and the simulator, in order. It's the sequence from Part 2: `initialize`, `session/new`, then `session/prompt`, followed by `tool_call` and `tool_call_update` for each file, the answer in `agent_message_chunk` pieces, and the response that ends the turn.
 
-### What keeps the question alive?
+<p align="center"><img src="images/sim-acp.png" width="640" alt="The ACP message log for a simulator chat. It lists initialize #1, session/new #2, session/prompt #7, then tool_call and tool_call_update updates, several agent_message_chunk updates and response #8."></p>
 
-Open [bridge.py](lab/bridge.py) and find `dispatch`. When a permission request arrives, the relay creates a one-time key and stores the available choices. Then it goes straight back to reading messages.
+The numbers after `#` are request IDs. The relay numbers its questions from 7, so `#7` is your first question and `#8` your second.
 
-The dashboard receives the updated state. When you choose an option, the browser sends the decision key and the chosen option back to the relay. Only then does the relay write the reply to the agent.
+## Switch to a second agent
 
-There are two clocks here. The program handles a message in milliseconds. Maya might take five minutes to decide. The program has to keep listening during those five minutes.
+Now do what Maya did in Part 1: switch agents and keep the work.
 
-### Why one message per line?
+1. Choose **＋ New chat**, pick **Simulator** and choose **Create chat**. The relay starts a second simulator program and opens a new session. Look under the message box: the session ID is different.
+2. Choose **What did I ask you before?** and send it. The new agent says this is a new conversation and it has no earlier messages.
+3. Choose **Swap day 2 and day 3** and send it. The agent reads `dhaka-plan.docx`, swaps the two days and saves the file again.
 
-Look at `read` in the same file. The agent writes one JSON message per line, and the relay reads one line at a time. A single read from the pipe can hold half a message or several, so a relay must collect bytes until it sees a newline. Diagnostics belong on standard error. If an agent printed "Ready!" to standard output, the relay would try to read it as JSON and fail.
+<p align="center"><img src="images/sim-swap.png" width="640" alt="A second simulator chat. Asked what it was told before, it says it has no earlier messages and can read the files in the folder. Asked to swap day 2 and day 3, it reads dhaka-plan.docx, puts Gulshan on Saturday and Shahbag on Sunday, and saves the file."></p>
 
-## Walk away from the first screen
+The second agent never saw your first chat, yet it changed the right plan. It learned about the plan from the file, not from the chat. That's the lesson from Parts 1 and 2 in action: **the chat stays with the agent that had it, and the folder is what every agent shares.**
 
-Close the first tab. Refresh the second one and select the same conversation in **Chats**. The question should still be there.
+You can switch back to the first chat in the sidebar at any time. Each chat keeps its own agent running, so the first simulator still remembers what you asked it.
 
-Choose **Inspect action**. Check that the simulator wants to save `dhaka-plan.docx`. Now choose **Allow once**.
+## Change the evidence
 
-<img src="images/mobile.png" width="360" alt="A phone-sized browser shows the three-day Dhaka plan, saved to dhaka-plan.docx.">
+A scripted agent that always printed the same plan would look perfect on the first run. To check that the simulator really reads the folder, change the file it reads. Open `trip/saved-places.csv` in a text editor or spreadsheet.
 
-*The same dashboard in a phone-sized browser. A physical phone is optional.*
-
-You should see the plan before the final reply to request 7. The dashboard can receive several messages quickly enough to paint them together. Open **Inspect ACP** to check their order. Now choose **Swap day 2 and day 3** and send it in the same chat. The simulator handles a few requests about this example. It always rebuilds the plan from the file, even if you ask about something else.
-
-The app uses a simple recovery strategy. Each time a screen connects, the relay sends a complete snapshot of the current turn. A new tab can redraw a waiting question without asking the agent to repeat it. Stop the Python process, though, and the in-memory session is gone.
-
-## Can you trust the answer?
-
-Open [saved-places.csv](lab/data/saved-places.csv). It lists eight invented places in three areas: Old Dhaka, Shahbag and Gulshan. The last column says which day a place is closed. All of them are open every day.
-
-The file gives us a way to test the simulator. If it just printed a fixed plan, it would look perfect on the first run. Try changing the evidence.
-
-| Change to saved-places.csv | Expected result |
+| Change to saved-places.csv | What the next plan should show |
 | --- | --- |
 | Type `Friday` in the last column of Ahsan Manzil | Ahsan Manzil moves to Saturday, with a note saying why |
-| Add `Lalbagh Fort,Old Dhaka,` as a new last line | The plan lists it once and notes the repeat |
+| Add `Lalbagh Fort,Old Dhaka,` as a new last line | Lalbagh Fort appears once, with a note about the repeat |
 | Delete the two Gulshan rows | Day 3 becomes a free day |
 
-Choose **New chat → Simulator** after each edit. Only new sessions pick up the changed file. Switch back to the original conversation to compare plans. Restore the original file when you finish.
+After each change, ask any simulator chat to plan the weekend again. Delete the `trip` folder when you want to start over, and the lab creates a fresh one the next time it starts.
 
-The sample data is invented. Before a real trip, check opening days with the place itself. A planner can only be as right as the list it reads, and that is true of a real agent too.
+The places are invented. Before a real trip, check opening days with the places themselves. A planner can only be as right as the list it reads, and that's true of a real agent too.
 
-## Advanced · Reproduce the silent phone
+## Switch between real agents
 
-Choose **New chat → Advanced · reproduce a stall**. Send the sample request and open **Inspect ACP**. The agent asks for permission, but this time the relay deliberately ignores the question. After four seconds it cancels the turn.
+This part is optional. It repeats Maya's story from Part 1 with real agents: Claude Code writes the plan, Codex cuts the walking and Kiro CLI adds a boat ride, all in the same folder.
 
-Request 7 needs the plan. The plan needs your answer to request 91. A longer timeout wouldn't supply that answer. In the working chat, the dispatcher handles question 91 while request 7 is still open. Switch between the two sessions and compare their logs.
+Each agent uses its own sign-in, which you set up once in a terminal on the same computer. You don't need all three, and the [setup guide](lab/README.md#claude-code-codex-and-kiro-cli) has the details.
 
-## Make two screens answer at once
+| Agent | Sign in with | How the relay starts it |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/quickstart) | `claude auth login` | Through the [claude-agent-acp](https://github.com/zed-industries/claude-agent-acp) translator. Needs Node.js 22+. |
+| [Codex](https://developers.openai.com/codex/cli/) | `codex login` | Through the [codex-acp](https://github.com/zed-industries/codex-acp) translator. Needs Node.js 22+. |
+| [Kiro CLI](https://kiro.dev/docs/cli/) | `kiro-cli login` | Directly, with `kiro-cli acp` ([Kiro's ACP guide](https://kiro.dev/docs/cli/acp/)) |
 
-Open the same private link twice and select the same regular simulator session. Start another plan. Approve on one screen and watch the other screen lose its buttons. Try **Stop** on the next run while a question is waiting.
+Real agents can run commands and change files on your computer, and their requests to the AI model may cost money. Use a test computer or a spare user account, and keep only sample data in the trip folder.
 
-It's surprisingly hard to press two buttons at exactly the same time. Let a test do it.
+To start a real agent, choose **＋ New chat**, pick the agent and choose **Connect & verify**. Before the chat opens, the relay sends the agent one short test question: "Reply with exactly ACP_OK." This proves the agent can reach its AI model, not just start up. Remember that question, because it comes back later.
+
+Then send these, each in a new chat with a different agent:
+
+1. **Claude Code:** "Plan a weekend in Dhaka from saved-places.csv, one area per day. Save it as dhaka-plan.docx."
+2. **Codex:** "Read dhaka-plan.docx and cut the walking. Save it as dhaka-plan.docx."
+3. **Kiro CLI:** "Read dhaka-plan.docx and add an evening boat ride on the Buriganga. Save it as dhaka-plan.docx."
+
+Before each one, try "What did I ask you before?" too.
+
+### What we saw with real agents
+
+We ran exactly those prompts through this lab. Agents choose their own steps, so your run will differ.
+
+**Claude Code** read the list and wrote a Word file with a two-day plan: Old Dhaka on Saturday and Shahbag on Sunday. It moved Gulshan into an "if you have a third day" section instead of dropping it, and pointed out that the `closed_on` column was empty. When we ran the same prompt earlier, it planned three days instead.
+
+<p align="center"><img src="images/claude.png" width="640" alt="Claude Code's answer in the lab. It explains that the CSV has three areas but a weekend has two days, and that the closed_on column is empty. Below, eight tool calls include writing a script to /tmp/make_dhaka_plan.py and running it."></p>
+
+**Codex** opened `dhaka-plan.docx`, the file Claude Code had just written, and found the walking in it: a walk through Old Dhaka, the walk between Shahbag sights, and the Hatirjheel lake walk. It replaced each with a rickshaw, a car or a lakeside drive, checked the file and saved it. The word "walk" appeared six times in Claude Code's file and not once in Codex's version.
+
+<p align="center"><img src="images/codex.png" width="640" alt="Codex's answer in the lab. It describes finding walking elements in the plan and replacing them with rickshaw, car or lakeside drive, then saving dhaka-plan.docx. Below, eight tool calls, most of them short Python scripts."></p>
+
+**Kiro CLI** read the updated plan and noticed it already had a boat ride on the Buriganga at Sadarghat in the afternoon. It added a separate evening ride after it, then pointed out that the old text still called the afternoon ride "the best end to the day" and offered to merge the two rides or move one.
+
+<p align="center"><img src="images/kiro.png" width="640" alt="Kiro CLI's answer in the lab. It added an evening boat ride on the Buriganga to day 1, says the existing Sadarghat ride now overlaps, and offers two alternatives. It mentions a backup saved at /tmp/dhaka-plan.backup.docx. Below, four tool calls."></p>
+
+And "What did I ask you before?" got the same answer from all three: "You asked me to reply with exactly ACP_OK." That was the relay's test question, which really was the only earlier message in each agent's session. None of them knew what Maya had asked the other agents.
+
+Four lessons from these runs:
+
+- **Each agent remembers only its own session.** Even the relay's hidden test question counts as part of the chat. What Claude Code was told stayed with Claude Code.
+- **The folder carried the work.** Codex and Kiro CLI each started by reading the plan the previous agent wrote, and that was enough to make sensible changes.
+- **The folder is a starting point, not a fence.** Claude Code wrote a helper script to `/tmp/make_dhaka_plan.py`, and Kiro CLI saved its backup to `/tmp/dhaka-plan.backup.docx`. Both are outside the trip folder. ACP tells the agent which folder to work in, but only a sandbox can stop it from going elsewhere.
+- **Read the file, not just the reply.** The same prompt gave a three-day plan one time and a two-day plan the next. Open `dhaka-plan.docx` after each agent and check what changed.
+
+None of the agents asked for permission before writing in these runs. They already had access to the folder, and asking is each agent's own choice. If an agent does ask, the relay shows the question with buttons, and you answer it in the chat.
+
+## Look inside the relay
+
+You can skip this section and still finish the lab. It points to the few places in [bridge.py](lab/bridge.py) where the ideas from Part 2 live.
+
+<details>
+<summary><strong>Under the hood · one folder, one session per chat</strong></summary>
+
+`Workspace` holds the trip folder and every open chat. When you create a chat, `Workspace.create` makes a new `Bridge`, and each `Bridge` starts exactly one agent program. `Bridge.start` then sends `initialize` and `session/new` with the same `cwd` for every chat:
+
+```python
+hello = await self.call(1, "initialize", protocolVersion=1, clientCapabilities={})
+session = await self.call(2, "session/new", cwd=str(cwd), mcpServers=[])
+```
+
+So two chats share files but never a session, which is exactly what you saw when you asked "What did I ask you before?".
+
+</details>
+
+<details>
+<summary><strong>Under the hood · reading the pipe</strong></summary>
+
+`Bridge.read` reads the agent's output one line at a time, because each ACP message is exactly one line. A single read from a pipe can hold half a message or several, so the relay waits for the end of the line before it parses anything. This is also why an agent must never print anything else, such as "Ready!", to its normal output.
+
+`Bridge.dispatch` then sorts every message by its fields. A reply wakes up the code that sent the request. A `session/update` changes the chat on screen. A request from the agent, such as a permission question, is stored and shown with buttons, and the relay goes straight back to reading. Kiro CLI's `_kiro/` messages are notifications the relay doesn't know, so it ignores them.
+
+</details>
+
+<details>
+<summary><strong>Under the hood · when one answer is several messages</strong></summary>
+
+Codex often sends a short note ("I'll inspect the document…"), runs some tools and then sends its real answer. Each is a separate message with its own `messageId`. The first version of this relay glued them together as one paragraph, which read as "…same name.I found…". The relay now starts a new paragraph when the `messageId` changes or when a tool call arrives in between:
+
+```python
+if self.state["text"] and (self.split or (message and message != self.message)):
+    self.state["text"] = self.state["text"].rstrip("\n") + "\n\n"
+```
+
+It's a small example of why the exact fields in Part 2 matter: the answer text alone doesn't say where one message ends.
+
+</details>
+
+## Run the tests
+
+The tests use only the simulator, so they need no account.
 
 ```sh
 uv run --locked python -m unittest -v
 uv run --locked check_api.py
 ```
 
-The second command sends two different answers to the same question at once. One gets HTTP 200. The other gets 409, which means the question has already been answered. The agent receives one answer.
+They check that the simulator reads and writes the folder, that a second chat sees the files but not the first chat's messages, that a changed `messageId` starts a new paragraph, that the live check needs a real reply and not just a handshake, and that two answers to the same permission question can't both win.
 
-Look at `decide` in the relay. It checks the option and removes the waiting question before it sends the reply. Nothing runs between checking and removing. That works within one Python event loop. With several server processes you would need a shared record and a conditional update like the one in Part 2.
+## What's next
 
-The test also checks that an old key can't answer a new question. Two identical buttons can belong to different questions.
+Your trip planner runs on one computer and you use it from one browser. But the relay already keeps every chat alive on its own, whichever page is open. In Part 4 you'll use that to start on your laptop and carry on from your phone.
 
-## Take it to a phone
-
-Maya is leaving her desk. The plan is still being made on the computer. Can she answer the next question from the taxi?
-
-On your home network, open **Connect phone** on the computer, choose the Wi-Fi address and select **Show QR code**. Scan the code with your phone camera. Once the secure connection is verified, compare the six digits on both screens. Click **Approve phone** on the computer.
-
-Open **Chats** on the phone and select the Dhaka weekend. Start the plan on the computer and answer the question on your phone. Both screens should show the same result.
-
-The computer still runs the relay and holds the files. The phone uses its browser. No SSH app is needed for this Wi-Fi mode. The computer must stay awake and reachable.
-
-**A note about HTTPS.** Home computers rarely have a certificate your phone trusts. This lab generates a temporary one. If the browser can't verify it, use the [private Tailscale option](lab/README.md#remote-access-with-tailscale) or an existing SSH tunnel. The [phone guide](lab/README.md#connect-a-phone) covers each step. Two tabs on one computer also work for the entire exercise.
-
-Choose **Manage phone → Disconnect phone** when you finish. The invitation lasts two minutes and a paired tab can control all your chats for up to an hour.
-
-## Try Codex and Claude Code side by side
-
-Follow the [live-agent setup](lab/README.md#codex-and-claude) in a restricted environment. Choose **New chat → Codex** or **Claude Code**. Select **Connect & verify** to launch the adapter and send a small test prompt. Provider usage may incur charges.
-
-Here's a failure worth looking for. An agent can initialize, open a session and still fail when it contacts the model. That's why the lab waits for an actual reply before it opens a live chat. If the check fails, you can keep working in the simulator. Open **Setup help** for the sign-in commands.
-
-If you have both accounts, open a separate conversation for each. This is the dropdown from Part 1. Give both agents the same instruction.
-
-> Plan a weekend in Dhaka from saved-places.csv, one area per day. Save it as dhaka-plan.docx. Tell me which rows you used.
-
-Switch between the sessions while the agents work. Does each one ask before it saves? Does each produce a real Word file, or something else with that name? Open the files and compare. Then ask a follow-up in one chat and confirm that the other conversation knows nothing about it.
-
-### What we saw with real agents
-
-We sent that exact prompt to both agents through this lab. Your run will differ, because agents choose their own steps.
-
-**Codex** read the CSV, wrote a small script and produced a real `.docx` file. It planned two days: Old Dhaka on Saturday (rows 2–5) and Shahbag on Sunday (rows 6–7). It left out Gulshan (rows 8–9) and said so.
-
-<p align="center"><img src="images/live-codex.png" width="640" alt="Codex answers in the lab chat. It lists the rows it used and says rows 8 to 9 were left out. Below the answer is a list of the shell commands it ran."></p>
-
-No approval card appeared. Open **Inspect ACP** and you can see why: the log holds only `session/update` messages (tool calls, thoughts and text) and the final response. There is no `session/request_permission`. Codex already had write access to its folder, so it never asked.
-
-<p align="center"><img src="images/live-codex-acp.png" width="640" alt="The ACP message log for the Codex chat. Every line is a session/update from the agent. None is a permission request."></p>
-
-**Claude Code** also wrote a real `.docx` and also chose two days and dropped Gulshan. It explained the choice and pointed out that the `closed_on` column is empty, so it couldn't plan around closing days. It never asked for approval either. Its tool list shows something worth noticing: it ran `pip3 install python-docx` on the host to get a library it wanted. Nothing in ACP required it to ask first.
-
-<p align="center"><img src="images/live-claude.png" width="640" alt="Claude Code answers in the lab chat. It shows a table of rows 2 to 7 with the day each one goes on, and says rows 8 to 9 are unused."></p>
-
-Three lessons from these runs:
-
-- **A missing approval card is not a bug in the relay.** The agent decides when to send `session/request_permission`. Inspect the log before you assume a stall.
-- **Read the file, not just the reply.** Both agents said "weekend" meant two days, although the simulator plans three. Both answers were reasonable, and both were different from what you might expect.
-- **"No approval" can mean more than a saved file.** An agent with shell access can install software or change files outside its folder. That's why the setup guide asks for a restricted environment.
-
-## What you built
-
-You started with a phone that never buzzed. You ended with a working relay that keeps a conversation alive when a screen disappears, handles a question in the middle of a turn, and ignores a late answer.
-
-Here's one last experiment. Start a plan, wait for the question, close **both** tabs, and reopen the original private link while the relay is still running.
-
-If the question is waiting for you, you know exactly where it lived.
+| Part | Question it answers |
+| --- | --- |
+| **1. [Switch the agent](../01-bridge/README.md)** | How can one app switch between agents? |
+| **2. [What happens when you switch](../02-protocol/README.md)** | What does the app actually say to the agent, and why doesn't the next agent remember? |
+| **3. This lab** | Can I try it with real agents? |
+| **4. Switch the screen** | Can I start on my laptop and carry on from my phone? |
+| **5. [How it's built](../04-design/README.md)** | How is the lab designed? |
 
 ---
 
-Want to know how the relay works inside? [Part 4](../04-design/README.md) walks through its design, piece by piece.
-
-[Open the lab](lab/README.md) · [Part 4 · How the lab is built](../04-design/README.md) · [Browse the series](../README.md)
+*Sources: [ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) · [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) · [Transports](https://agentclientprotocol.com/protocol/v1/transports) · [Kiro CLI and ACP](https://kiro.dev/docs/cli/acp/)*

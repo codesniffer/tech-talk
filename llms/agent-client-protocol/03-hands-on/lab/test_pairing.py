@@ -50,7 +50,7 @@ class Phone(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual((await phone.post(origin + "/start", ssl=pin)).status, 404)
                     async with phone.ws_connect(origin + "/events", ssl=pin) as ws:
                         await ws.send_str(body["secret"])
-                        self.assertEqual(len(await ws.receive_json()), 1)
+                        self.assertEqual(len((await ws.receive_json())["chats"]), 1)
                         stop = asyncio.create_task(control("stop"))
                         await asyncio.wait_for(ws.receive(), 3)
                         self.assertEqual((await stop)["phase"], "off")

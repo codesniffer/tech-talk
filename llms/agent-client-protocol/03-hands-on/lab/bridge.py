@@ -1,12 +1,12 @@
-"""The relay: one local user, separate live sessions, many screens. Python 3.11+."""
+"""The relay: one local user, one trip folder, one session per chat, many screens. Python 3.11+."""
 import argparse
 import asyncio
 import json
 from pathlib import Path
+import datetime as dt
 import secrets
 import shutil
 import sys
-import tempfile
 import webbrowser
 
 from aiohttp import web
@@ -19,12 +19,19 @@ ADAPTERS = {
     "codex": ("codex-acp", "@agentclientprotocol/codex-acp@2.16.1"),
     "claude": ("claude-agent-acp", "@agentclientprotocol/claude-agent-acp@0.118.1"),
 }
-LOGIN = {"codex": "codex login", "claude": "claude auth login"}
+LOGIN = {"codex": "codex login", "claude": "claude auth login", "kiro": "kiro-cli login"}
+MODES = ("sim", "codex", "claude", "kiro")
 
 
-def command(mode):
+def command(mode, ask=False):
     if mode == "sim":
-        return [sys.executable, str(HERE / "agent.py")]
+        return [sys.executable, str(HERE / "agent.py"), *(["--ask"] if ask else [])]
+    if mode == "kiro":
+        # Kiro CLI speaks ACP itself, so no adapter is needed.
+        installed = shutil.which("kiro-cli")
+        if not installed:
+            raise RuntimeError("Install Kiro CLI and run kiro-cli login, then restart the lab.")
+        return [installed, "acp"]
     binary, package = ADAPTERS[mode]
     installed = shutil.which(binary)
     if installed:
@@ -36,17 +43,18 @@ def command(mode):
 
 
 class Bridge:
-    def __init__(self, mode="sim", stall=False):
-        self.mode, self.stall = mode, stall
+    def __init__(self, mode="sim", ask=False):
+        self.mode, self.ask = mode, ask
         self.key = secrets.token_hex(8)
-        self.state = dict(key=self.key, mode=mode, stall=stall, history=[], title="New chat", status="Connecting", text="", events=[], decisions={}, tools={})
+        self.state = dict(key=self.key, mode=mode, agent="", session="", history=[], title="New chat",
+                          status="Connecting", text="", events=[], decisions={}, tools={})
         self.pending = {}
         self.screens = set()
         self.next_id = 7
         self.turn = None
         self.session = None
-        self.timer = None
         self.probing = False
+        self.message, self.split = None, False
 
     def publish(self):
         # Each subscriber only needs the latest complete snapshot.
@@ -80,14 +88,17 @@ class Bridge:
 
     async def start(self, cwd):
         self.proc = await asyncio.create_subprocess_exec(
-            *command(self.mode), cwd=cwd, stdin=asyncio.subprocess.PIPE,
+            *command(self.mode, self.ask), cwd=cwd, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, limit=4*1024*1024)
         self.reader = asyncio.create_task(self.read())
         hello = await self.call(1, "initialize", protocolVersion=1, clientCapabilities={})
         if hello["protocolVersion"] != 1:
             raise RuntimeError("Requires ACP v1")
+        info = hello.get("agentInfo") or {}
+        self.state["agent"] = " ".join(filter(None, [info.get("title") or info.get("name"), info.get("version")]))
         session = await self.call(2, "session/new", cwd=str(cwd), mcpServers=[])
         self.session = session["sessionId"]
+        self.state["session"] = self.session
         if self.mode != "sim":
             # A handshake can succeed without a valid provider login.
             self.probing = True
@@ -104,8 +115,6 @@ class Bridge:
         self.publish()
 
     async def close(self):
-        if self.timer:
-            self.timer.cancel()
         if hasattr(self, "proc"):
             if self.proc.returncode is None:
                 self.proc.stdin.close()
@@ -155,19 +164,12 @@ class Bridge:
                     login = LOGIN.get(self.mode, "restart the lab")
                     self.state["text"] = f"Prompt failed. Check model access, quota and login ({login})."
                 entry["answer"] = self.state["text"]
-                if self.timer:
-                    self.timer.cancel()
             return
         active = ((self.turn is not None or self.probing) and params.get("sessionId") == self.session
                   and self.state["status"] != "Cancelling")
         if method == "session/request_permission":
             if not active or self.probing:
                 self.send(id=ident, result={"outcome": {"outcome": "cancelled"}})
-            elif self.stall:
-                self.state["decisions"].clear()
-                self.stalled_id = ident
-                self.state["status"] = "Stalled · ignoring permission for 4 seconds"
-                self.timer = asyncio.get_running_loop().call_later(4, self.cancel)
             else:
                 key = secrets.token_urlsafe(16)
                 self.state["decisions"][key] = dict(id=ident, tool=params["toolCall"],
@@ -179,8 +181,14 @@ class Bridge:
             update = params["update"]
             kind = update["sessionUpdate"]
             if kind == "agent_message_chunk" and update["content"]["type"] == "text":
+                # A new messageId, or a tool call in between, starts a new message.
+                message = update.get("messageId")
+                if self.state["text"] and (self.split or (message and message != self.message)):
+                    self.state["text"] = self.state["text"].rstrip("\n") + "\n\n"
+                self.message, self.split = message, False
                 self.state["text"] += update["content"]["text"]
             elif kind in ("tool_call", "tool_call_update"):
+                self.split = True
                 self.state["tools"].setdefault(update["toolCallId"], {}).update(update)
 
     def run(self, prompt=PROMPT):
@@ -192,6 +200,7 @@ class Bridge:
         self.turn = self.next_id
         self.next_id += 1
         self.state.update(status="Running", tools={}, text="")
+        self.message, self.split = None, False
         self.send(id=self.turn, method="session/prompt", params={"sessionId": self.session,
                   "prompt": [{"type": "text", "text": prompt}]})
 
@@ -211,9 +220,6 @@ class Bridge:
             raise web.HTTPConflict()
         self.state["status"] = "Cancelling"
         self.send(method="session/cancel", params={"sessionId": self.session})
-        if self.stall and hasattr(self, "stalled_id"):
-            self.send(id=self.stalled_id, result={"outcome": {"outcome": "cancelled"}})
-            del self.stalled_id
         for req in self.state["decisions"].values():
             self.send(id=req["id"], result={"outcome": {"outcome": "cancelled"}})
         self.state["decisions"].clear()
@@ -223,25 +229,26 @@ class Bridge:
 
 
 class Workspace:
+    """Every chat works in the same trip folder. Only the files are shared."""
+
     def __init__(self, folder):
-        self.folder = folder
+        self.folder = Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        if not (self.folder / "saved-places.csv").exists():
+            shutil.copyfile(HERE / "data" / "saved-places.csv", self.folder / "saved-places.csv")
         self.token = secrets.token_urlsafe(32)
         self.chats = {}
         self.screens = set()
 
-    async def create(self, mode="sim", stall=False):
-        if mode not in ("sim", "codex", "claude") or (stall and mode != "sim"):
-            raise web.HTTPBadRequest(text="Unknown agent or exercise.")
+    async def create(self, mode="sim", ask=False):
+        if mode not in MODES or (ask and mode != "sim"):
+            raise web.HTTPBadRequest(text="Unknown agent.")
         if len(self.chats) >= 8:
             raise web.HTTPConflict(text="Close a chat first. Limit: eight sessions.")
-        b = Bridge(mode, stall)
+        b = Bridge(mode, ask)
         self.chats[b.key] = b
-        cwd = self.folder / b.key
-        cwd.mkdir()
         try:
-            for name in ("saved-places.csv",):
-                shutil.copyfile(HERE / "data" / name, cwd / name)
-            await asyncio.wait_for(b.start(cwd), 100)
+            await asyncio.wait_for(b.start(self.folder), 100)
         except BaseException as exc:
             self.chats.pop(b.key, None)
             await b.close()
@@ -250,7 +257,7 @@ class Workspace:
             if mode == "sim":
                 raise web.HTTPBadGateway(text="Simulator failed. Check terminal output.") from exc
             detail = str(exc)
-            if "Node.js" in detail:
+            if detail.startswith("Install"):
                 message = detail
             elif "auth" in detail.lower() or "login" in detail.lower():
                 message = f"Sign-in required. Run {LOGIN[mode]} in a terminal, then retry."
@@ -262,8 +269,18 @@ class Workspace:
         b.publish()
         return b
 
+    def files(self):
+        found = []
+        for path in sorted(self.folder.iterdir()):
+            if path.is_file() and not path.name.startswith("."):
+                stat = path.stat()
+                found.append({"name": path.name, "size": stat.st_size,
+                              "modified": dt.datetime.fromtimestamp(stat.st_mtime).strftime("%H:%M:%S")})
+        return found
+
     def snapshot(self):
-        return [b.state for b in self.chats.values() if b.session and not b.probing]
+        return {"folder": str(self.folder), "files": self.files(),
+                "chats": [b.state for b in self.chats.values() if b.session and not b.probing]}
 
     async def close(self):
         await asyncio.gather(*(b.close() for b in self.chats.values()))
@@ -300,7 +317,7 @@ def app_for(workspace, mobile=None):
         if action == "new":
             if body.get("mode") != "sim" and body.get("confirm") is not True:
                 raise web.HTTPBadRequest(text="Live agent requires confirmation.")
-            chat = await workspace.create(body.get("mode"), body.get("stall", False))
+            chat = await workspace.create(body.get("mode"), body.get("ask", False) is True)
             return web.json_response({"key": chat.key})
         b = workspace.chats.get(body.get("key"))
         if not b or not b.session or b.probing:
@@ -372,27 +389,28 @@ def app_for(workspace, mobile=None):
 
 
 async def main(args):
-    with tempfile.TemporaryDirectory() as tmp:
-        workspace = Workspace(Path(tmp).resolve())
-        runner = web.AppRunner(app_for(workspace), shutdown_timeout=1)
-        try:
-            await workspace.create(stall=args.stall)
-            await runner.setup()
-            await web.TCPSite(runner, "127.0.0.1", 8765).start()
-            url = "http://127.0.0.1:8765/#" + workspace.token
-            print("Private link: " + url, flush=True)
-            if not args.no_browser:
-                await asyncio.to_thread(webbrowser.open, url)
-            await asyncio.Event().wait()
-        finally:
-            await runner.cleanup()
-            await workspace.close()
+    workspace = Workspace(Path(args.folder).expanduser().resolve())
+    runner = web.AppRunner(app_for(workspace), shutdown_timeout=1)
+    try:
+        await workspace.create()
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", 8765).start()
+        url = "http://127.0.0.1:8765/#" + workspace.token
+        print("Trip folder: " + str(workspace.folder), flush=True)
+        print("Private link: " + url, flush=True)
+        if not args.no_browser:
+            await asyncio.to_thread(webbrowser.open, url)
+        await asyncio.Event().wait()
+    finally:
+        await runner.cleanup()
+        await workspace.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-browser", action="store_true")
-    parser.add_argument("--stall", action="store_true")
+    parser.add_argument("--folder", default=str(HERE / "trip"),
+                        help="The trip folder every agent works in (default: lab/trip)")
     try:
         asyncio.run(main(parser.parse_args()))
     except KeyboardInterrupt:
