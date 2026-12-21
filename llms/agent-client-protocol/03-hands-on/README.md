@@ -38,7 +38,7 @@ The browser opens a chat workspace. The sidebar lists your conversations. Each o
 
 Open the private terminal link in a second tab. In the first tab choose **Plan the weekend** and press **Send**. Leave the question unanswered for a moment.
 
-![The desktop dashboard shows the request to save dhaka-plan.docx in the Dhaka weekend chat.](images/dashboard.png)
+<p align="center"><img src="images/dashboard.png" width="700" alt="The desktop dashboard shows the request to save dhaka-plan.docx in the Dhaka weekend chat."></p>
 
 Select **Inspect ACP**. The log shows how a question about one file reached your screen.
 
@@ -146,15 +146,15 @@ We sent that exact prompt to both agents through this lab. Your run will differ,
 
 **Codex** read the CSV, wrote a small script and produced a real `.docx` file. It planned two days: Old Dhaka on Saturday (rows 2–5) and Shahbag on Sunday (rows 6–7). It left out Gulshan (rows 8–9) and said so.
 
-![Codex answers in the lab chat. It lists the rows it used and says rows 8 to 9 were left out. Below the answer is a list of the shell commands it ran.](images/live-codex.png)
+<p align="center"><img src="images/live-codex.png" width="700" alt="Codex answers in the lab chat. It lists the rows it used and says rows 8 to 9 were left out. Below the answer is a list of the shell commands it ran."></p>
 
 No approval card appeared. Open **Inspect ACP** and you can see why: the log holds only `session/update` messages (tool calls, thoughts and text) and the final response. There is no `session/request_permission`. Codex already had write access to its folder, so it never asked.
 
-![The ACP message log for the Codex chat. Every line is a session/update from the agent. None is a permission request.](images/live-codex-acp.png)
+<p align="center"><img src="images/live-codex-acp.png" width="700" alt="The ACP message log for the Codex chat. Every line is a session/update from the agent. None is a permission request."></p>
 
 **Claude Code** also wrote a real `.docx` and also chose two days and dropped Gulshan. It explained the choice and pointed out that the `closed_on` column is empty, so it couldn't plan around closing days. It never asked for approval either. Its tool list shows something worth noticing: it ran `pip3 install python-docx` on the host to get a library it wanted. Nothing in ACP required it to ask first.
 
-![Claude Code answers in the lab chat. It shows a table of rows 2 to 7 with the day each one goes on, and says rows 8 to 9 are unused.](images/live-claude.png)
+<p align="center"><img src="images/live-claude.png" width="700" alt="Claude Code answers in the lab chat. It shows a table of rows 2 to 7 with the day each one goes on, and says rows 8 to 9 are unused."></p>
 
 Three lessons from these runs:
 
