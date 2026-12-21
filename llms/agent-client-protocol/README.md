@@ -4,15 +4,15 @@
 
 This series explores how applications exchange messages with AI agents. Read in order or jump directly to a topic.
 
-## [Part 1 — One Trip, Three Screens, Three Agents: A Beginner's Guide to ACP](01-bridge/README.md)
+## [Part 1 — One Trip, Three Agents: Switch Between Claude, ChatGPT and Kiro Without Starting Over](01-bridge/README.md)
 
-**11 min · Beginner · 10 figures**
+**8 min · Beginner · 7 figures**
 
-- [Why an AI that acts needs shared rules](01-bridge/README.md#the-moment-that-changes-everything)
-- [Like a travel adapter, for software](01-bridge/diagrams/05-socket-analogy.png)
-- [Pick the agent from a list](01-bridge/diagrams/06-dropdown.png)
-- [One trip across three screens](01-bridge/README.md#one-trip-three-screens)
-- [The question that never arrives](01-bridge/diagrams/10-both-waiting.png)
+- [Switching AIs means starting over](01-bridge/README.md#maya-wants-a-second-opinion)
+- [One app, a list of agents](01-bridge/README.md#one-app-a-list-of-agents)
+- [Switch the agent, keep the work](01-bridge/README.md#switch-the-agent-keep-the-work)
+- [What else could you build with ACP?](01-bridge/README.md#what-else-could-you-build-with-acp)
+- [One agent writes, another reviews](01-bridge/README.md#one-agent-writes-another-reviews)
 
 ## [Part 2 — What Really Happens When You Talk to an AI Agent?](02-protocol/README.md)
 
