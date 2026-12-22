@@ -34,6 +34,10 @@ PARTS = [
 ]
 
 
+# Stand-alone articles in the same series, built the same way but without a part number.
+GUIDES = [("00-acp-explained", "acp-explained")]
+
+
 def absolute(target, folder):
     """Make a repo-relative link or image path absolute."""
     if re.match(r"[a-z]+:", target):
@@ -78,7 +82,7 @@ def to_medium(text, folder, number):
         if table:
             out += table_to_list(table)
             table = []
-        if line.startswith("**Part ") and " of 5" in line:
+        if (line.startswith("**Part ") and " of 5" in line) or line.startswith("**A complete guide**"):
             continue  # replaced by the series line below the title
         m = re.match(r'\s*<p align="center">(.*)</p>\s*$', line)
         if m:
@@ -99,7 +103,8 @@ def to_medium(text, folder, number):
         out.append(line)
         if line.startswith("# ") and not title_done:
             title_done = True
-            out += ["", f"*Part {number} of 5 in the Agent Client Protocol series. "
+            where = f"Part {number} of 5 in" if number else "A complete guide from"
+            out += ["", f"*{where} the Agent Client Protocol series. "
                         f"The full series, diagrams and runnable lab are [on GitHub]({BLOB}{SERIES}README.md).*"]
     body = "\n".join(out)
     # links and images to absolute URLs
@@ -180,7 +185,8 @@ def to_html(md, title):
 
 def main():
     (HERE / "medium").mkdir(exist_ok=True)
-    for number, (name, folder) in enumerate(PARTS, 1):
+    jobs = [(n, name, folder) for n, (name, folder) in enumerate(PARTS, 1)] + [(None, name, folder) for name, folder in GUIDES]
+    for number, name, folder in jobs:
         source = (ROOT / SERIES / folder / "README.md").read_text(encoding="utf-8")
         md = to_medium(source, folder, number)
         (HERE / "medium" / f"{name}.md").write_text(md, encoding="utf-8")

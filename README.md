@@ -6,6 +6,8 @@ How do AI tools work, and how can you check their answers? TechTalk explores the
 
 Maya plans a weekend in Dhaka. She switches from Claude Code to Codex to Kiro CLI without retyping anything, follows the messages behind each switch, runs the app herself, carries the chat to her phone, and finally looks inside the code.
 
+New to ACP? Start with **[The Agent Client Protocol, Explained](llms/agent-client-protocol/acp-explained/README.md)**, one 20-minute guide to the whole protocol with code editors as the examples.
+
 | Part | What you'll learn | Time |
 | --- | --- | --- |
 | **1. [Switch the agent](llms/agent-client-protocol/01-bridge/README.md)** | Why switching AIs means starting over, and how one app can work with any agent through ACP. No coding needed. | 8 min |
