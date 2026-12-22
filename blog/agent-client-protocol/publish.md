@@ -28,6 +28,7 @@ After Part 1 is live on Medium:
 
 | Part | Medium | Date |
 | --- | --- | --- |
+| Guide: The Agent Client Protocol, Explained | | |
 | 1. Switch the agent | | |
 | 2. What happens when you switch | | |
 | 3. Lab: one app, three agents | | |

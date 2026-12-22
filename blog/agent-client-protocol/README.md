@@ -4,7 +4,7 @@ Everything here comes from the five articles in [llms/agent-client-protocol](../
 
 | Folder | What's in it | How to use it |
 | --- | --- | --- |
-| [medium/](medium/) | One `.md` and one `.html` per part | Open the `.html` in a browser, copy, paste into Medium. The `.md` is for reviewing on GitHub. |
+| [medium/](medium/) | One `.md` and one `.html` per part, plus `00-acp-explained` for the complete guide | Open the `.html` in a browser, copy, paste into Medium. The `.md` is for reviewing on GitHub. |
 | [linkedin/](linkedin/) | One post for the whole series, and its image `acp-at-a-glance.png` | Copy the text below the line, attach the image, add the Medium link. |
 | [slides/](slides/) | One 15-slide talk on ACP covering all five parts, and a PDF of it | Present from the browser, or upload the PDF to LinkedIn as a document. |
 | [publish.md](publish.md) | The checklist and the live URLs | Fill in each URL after you publish. |

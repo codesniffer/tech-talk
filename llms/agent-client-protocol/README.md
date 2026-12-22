@@ -4,6 +4,18 @@
 
 This series explores how applications exchange messages with AI agents. Maya's Dhaka weekend runs through all five parts: switch the agent, see the messages, run the lab, switch the screen, and read the design. Read in order or jump directly to a topic.
 
+## [The Agent Client Protocol, Explained](acp-explained/README.md)
+
+**Complete guide · 20 min · 5 figures · A small client you can run**
+
+One article on the whole protocol, with code editors as the examples: why ACP exists, where it sits next to MCP, the connection, session setup, a full turn with tool calls and permissions, switching agents, and extensions. Read it on its own, or before the five parts below.
+
+- [Where ACP sits](acp-explained/README.md#where-acp-sits)
+- [Try it in your editor](acp-explained/README.md#try-it-in-your-editor)
+- [One turn](acp-explained/README.md#layer-3-one-turn)
+- [Switching agents](acp-explained/README.md#switching-agents)
+- [Run a client yourself](acp-explained/README.md#run-a-client-yourself)
+
 ## [Part 1 — One Trip, Three Agents: Switch Between Claude, ChatGPT and Kiro Without Starting Over](01-bridge/README.md)
 
 **8 min · Beginner · 7 figures**
