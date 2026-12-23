@@ -1,12 +1,12 @@
 # The Agent Client Protocol, Explained
 
-**A complete guide** in the [Agent Client Protocol series](../README.md) · 20 min · 5 figures · A small client you can run
+**A complete guide** in the [Agent Client Protocol series](../README.md) · 20 min · 5 diagrams · 8 screenshots · A small client you can run
 
 You're in your editor. You ask an AI agent to write a test. It reads your file, drafts the code, asks permission, writes it, runs the suite — all without leaving the window. Then a thought: *what if a different agent would write it better?* You switch agents, ask the same question, and compare side by side. No copy-pasting, no new windows, no lost context.
 
 That seamless switch works because both agents speak the same protocol: **ACP**, the Agent Client Protocol.
 
-This guide tells the story of ACP in three acts. **Part I** explains the idea — no code, no jargon, just the problem and the solution. **Part II** opens the hood and traces the actual messages between an editor and an agent. **Part III** puts a client in your hands so you can watch the protocol live. Start anywhere, stop when you have what you need.
+This guide tells the story of ACP in three acts. **Part I** explains the idea — no code, no jargon, just the problem and the solution. **Part II** opens the hood and traces the actual messages between an editor and an agent. **Part III** puts a client in your hands. Start anywhere, stop when you have what you need. Every section includes screenshots and annotated examples, so you can follow the full story even from your phone.
 
 ---
 
@@ -26,7 +26,7 @@ AI agents have the same problem today. An agent reads your files, proposes edits
 
 **ACP is the LSP for AI agents.** Each agent implements the protocol once. Each editor implements it once. Any editor can now run any agent.
 
-<p align="center"><img src="diagrams/01-n-by-m.png" width="560" alt="Two panels. Without ACP: three editors (Zed, JetBrains, Neovim) each connect to three agents (Claude Code, Gemini CLI, Kiro CLI) with crossing lines, nine custom integrations. With ACP: each editor and each agent connects once to a central ACP bar."></p>
+<p align="center"><img src="diagrams/01-n-by-m.png" width="560" alt="Two panels. Without ACP: three editors (Zed, JetBrains, Neovim) each connect to three agents (Claude Code, Gemini CLI, Kiro CLI) with crossing lines — nine custom integrations. With ACP: each editor and each agent connects once to a central ACP bar."></p>
 
 | | LSP | ACP |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ AI agents have the same problem today. An agent reads your files, proposes edits
 
 Before going deeper, it helps to see the big picture: what talks to what, and what stays out of the conversation.
 
-<p align="center"><img src="diagrams/02-where-acp-sits.png" width="560" alt="An editor box (chat panel, diff review, terminal, open files, permission prompts) and an agent box (plans the work, calls the model, reads, edits and runs, reports each step, asks before risky steps) joined by a mint ACP box: JSON-RPC 2.0 over stdio, agent is a child process. Below the editor is the project folder, the cwd of each session. Below the agent are its AI model, with its own sign-in, and MCP servers for tools and data."></p>
+<p align="center"><img src="diagrams/02-where-acp-sits.png" width="560" alt="An editor box and an agent box joined by a mint ACP box: JSON-RPC 2.0 over stdio, agent is a child process. Below the editor is the project folder. Below the agent are its AI model (with its own sign-in) and MCP servers for tools and data."></p>
 
 Three things to notice:
 
@@ -50,23 +50,59 @@ Three things to notice:
 
 **ACP isn't MCP.** You may have heard of the [Model Context Protocol](https://modelcontextprotocol.io/). MCP connects an agent to external tools and data sources — databases, APIs, file systems. ACP connects the agent to your editor. They work together: your editor can tell the agent which MCP servers to use, and the agent uses MCP to talk to those tools while using ACP to talk back to you.
 
-**The editor owns the screen.** How diffs, plans, and permission prompts look is entirely up to the editor. The agent reports *what happened*; the editor decides *how to present it*. This is what makes ACP feel native in every editor that supports it.
+**The editor owns the screen.** How diffs, plans, and permission prompts look is entirely up to the editor. The agent reports *what happened*; the editor decides *how to present it*.
 
-## Switching agents
+## What an ACP app looks like
 
-Here's the payoff. You can start a new thread, pick a different agent, and keep working in the same project — same files, same folder, same editor.
+To make this concrete, let's look at a real application built on ACP: a trip planner. It's a simple chat app with a dropdown to pick an agent. You type a request ("Plan my weekend"), and the agent reads files, makes tool calls, and writes results — all through ACP.
 
-- **Thread 1:** Claude Code writes the tests.
-- **Thread 2:** Gemini CLI reviews them.
-- **Thread 3:** Kiro CLI updates the docs.
+<p align="center"><img src="../01-bridge/diagrams/03-trip-planner.png" width="520" alt="A trip planner app with an Agent dropdown showing three options: Claude Code, Codex, and Kiro CLI. The user typed 'Plan my weekend.' The agent reads saved-places.txt from the Dhaka trip folder and writes dhaka-plan.docx back to it. Caption: Pick any agent. It works on the same folder."></p>
 
-<p align="center"><img src="diagrams/05-switch.png" width="560" alt="One editor window and one project folder. Three threads: Thread 1 with Claude Code, Thread 2 with Gemini CLI, Thread 3 with Kiro CLI. Each reads and writes the same project folder."></p>
+The dropdown is the key. Because every agent in the list speaks ACP, the app doesn't need separate code for each one. It sends the same `initialize`, `session/new`, and `session/prompt` messages to whichever agent you pick. The agent does the rest.
 
-**What carries over:** The project. Every agent works in the same folder and sees the files the previous agent wrote. The test file Claude Code created is immediately visible to Gemini CLI.
+Here's what it looks like when you actually use it. This is the lab's simulator agent — a Python script that mimics ACP behavior without calling a real AI model. You ask it to swap days in a weekend plan, and it reads the file, makes the change, and writes it back:
 
-**What doesn't:** The conversation. ACP has no message to hand off a chat between agents. The new agent starts fresh — it knows only the files and whatever you tell it next. This is why keeping context in the project matters: a `PLAN.md`, a test file, or a code comment is visible to every agent that follows.
+<p align="center"><img src="../03-hands-on/images/sim-swap.png" width="560" alt="The lab's browser UI showing the Simulator agent. The user asked 'What did I ask you before?' The agent replied 'This is a new conversation, so I have no earlier messages. I don't know what you asked other agents. I can read the files in the folder.' Then the user asked to swap day 2 and day 3 in the plan. The agent shows the updated itinerary and a tool call summary: Read dhaka-plan.docx, Write dhaka-plan.docx. The left sidebar shows sessions, and the bottom-left shows the shared trip folder with dhaka-plan.docx and saved-places.csv."></p>
 
-That's Part I. If you're a user who wants to understand what's happening when you switch agents, you have the full picture. The next part opens the protocol and traces the actual messages.
+Notice the bottom of the chat: **"2 tool calls in this turn" — Read dhaka-plan.docx, Write dhaka-plan.docx.** Those are ACP tool calls. The agent asked to read a file, got the contents, modified them, asked to write the file back, and the app showed the result. That's a full ACP turn, rendered as a simple chat.
+
+Also notice what happened when the user asked *"What did I ask you before?"* — the agent said **"This is a new conversation, so I have no earlier messages."** That's ACP's design: each session starts fresh. The agent doesn't inherit chat history from a previous session.
+
+## Switching agents: the real payoff
+
+Here's where ACP delivers. You close the simulator chat, pick Claude Code from the dropdown, and ask the same question. Claude Code works in the same trip folder, reads the same `dhaka-plan.docx`, and gives its own answer — with 8 tool calls, including writing a Python script to generate the plan:
+
+<p align="center"><img src="../03-hands-on/images/claude.png" width="560" alt="Claude Code answering in the lab. The left sidebar shows four sessions — Simulator, Claude Code, Codex, and Kiro CLI — all asking 'What did I ask you before?' Claude Code made 8 tool calls including ls, Read saved-places.csv, python3 commands, and file writes. The status bar shows 'Claude Agent 0.118.0 · session 50db1c5a...'"></p>
+
+Switch again to Codex. Same question, same folder, different approach — Codex replaced walking activities with rickshaw transport and ran 8 tool calls of its own:
+
+<p align="center"><img src="../03-hands-on/images/codex.png" width="560" alt="Codex answering in the lab. It made 8 tool calls, mostly python3 scripts. It updated dhaka-plan.docx, replacing walking references with rickshaw and car transport. The status bar shows 'Codex 2.16.1 · session 01a29902...'"></p>
+
+Switch once more to Kiro CLI. It added an evening boat ride to Day 1 with 4 tool calls, including backing up the original file first:
+
+<p align="center"><img src="../03-hands-on/images/kiro.png" width="560" alt="Kiro CLI answering in the lab. It made 4 tool calls: list workspace files, read the plan, back up the file, and insert the evening boat ride. The status bar shows 'Kiro CLI · session sess_b88bcfd6...'"></p>
+
+Look at the left sidebar in that last screenshot. Four sessions are stacked up: Simulator, Claude Code, Codex, Kiro CLI. Each one is a separate ACP session, running a separate agent process, but all four share the same trip folder. That's the whole point.
+
+<p align="center"><img src="../01-bridge/diagrams/05-switch.png" width="520" alt="Three numbered agents — Claude Code writes the plan, Codex says 'less walking', Kiro CLI says 'add a boat ride'. All three read and write the same Dhaka trip folder containing saved-places.txt and dhaka-plan.docx. Caption: Carries over: the app and the files. Starts fresh: each agent's chat memory."></p>
+
+**What carries over:** The project folder. Every agent works in the same directory and sees the files the previous agent wrote.
+
+**What doesn't:** The conversation. ACP has no message to hand off a chat transcript between agents. Each new agent starts with a blank slate — it knows only the files and whatever you tell it next. That's why keeping context in the project (a plan file, a test, a code comment) matters: it's visible to every agent that follows.
+
+## It works on your phone, too
+
+The same ACP session can be accessed from a phone. The lab supports pairing a mobile browser — you scan a QR code, and the phone becomes a second screen for the same session. Here's Claude Code running on a phone:
+
+<p align="center"><img src="../04-screens/images/phone-claude-running.png" width="280" alt="Claude Code running on a phone. The status bar says 'Claude Code Running'. The user asked to read dhaka-plan.docx and add one food stop to each day. Two tool calls are shown: ls and python3. Claude says 'I'll look at the file first.'"></p>
+
+And here's the simulator on a phone after switching agents — the same "swap day 2 and day 3" conversation from the laptop, now continuing on mobile:
+
+<p align="center"><img src="../04-screens/images/phone-swap.png" width="280" alt="Simulator running on a phone. The user asked to swap day 2 and day 3. The agent shows the updated 3-day itinerary, then '2 tool calls in this turn: Read dhaka-plan.docx, Write dhaka-plan.docx.' At the bottom: Simulator 2.0 · session sim-5c84f206."></p>
+
+ACP doesn't define how the UI looks — just the messages. The same protocol that powered the desktop chat app above also powers this phone view. That's the editor-owns-the-screen principle at work.
+
+That's Part I. You've seen the idea, the app, the screenshots, and the agent-switching workflow. If you're a user who wants to understand what's happening when you switch agents, you have the full picture. The next part opens the protocol and traces the actual messages.
 
 ---
 
@@ -74,15 +110,15 @@ That's Part I. If you're a user who wants to understand what's happening when yo
 
 *For developers who want to understand how ACP works, message by message.*
 
-The rest of this guide follows a single request through the protocol. Imagine you have a TypeScript project open in an editor that supports ACP. An agent — Kiro CLI — is connected. You open `src/date.ts` and type:
+This part traces a single request through the protocol. Imagine you have a TypeScript project open in an editor that supports ACP. An agent — Kiro CLI — is connected. You open `src/date.ts` and type:
 
 > Add a test for `parseDate`.
 
-We'll trace every message, from the moment the agent starts to the moment it finishes. The diagrams and JSON are real; you can read them on any device without installing anything.
+We'll follow every message, from the moment the agent starts to the moment it finishes.
 
 ## The connection
 
-When you start a thread, the editor launches the agent's command (`kiro-cli acp`) as a child process. They communicate through the simplest channel possible: standard I/O.
+When you start a thread, the editor launches the agent's command (`kiro-cli acp`) as a child process. They communicate through standard I/O.
 
 - The editor writes messages to the agent's **stdin**.
 - The agent writes messages to its **stdout**.
@@ -183,7 +219,15 @@ Walk through it step by step:
 
 7. **The streaming reply.** The agent's explanation arrives as small **chunks**, so text appears progressively.
 
-8. **The end.** The final response to `session/prompt` carries only a **stop reason** — no content. Everything you saw during the turn arrived earlier as `session/update` notifications. This is a deliberate design choice: the editor must collect and display those updates as they arrive.
+8. **The end.** The final response to `session/prompt` carries only a **stop reason** — no content. Everything you saw during the turn arrived earlier as `session/update` notifications. The editor must collect and display those updates as they arrive.
+
+### Seeing the messages live
+
+The lab has an **Inspect ACP** button that opens a message log. Here's what it looks like after a turn — every message between the app and the agent, in order:
+
+<p align="center"><img src="../03-hands-on/images/sim-acp.png" width="560" alt="The ACP message log inspector in the lab. It shows the full message sequence: → initialize #1, ← response #1, → session/new #2, ← response #2, → session/prompt #7, ← session/update · agent_message_chunk, ← response #7, → session/prompt #8, ← session/update · tool_call, ← session/update · tool_call_update, ← session/update · tool_call, ← session/update · tool_call_update, ← session/update · agent_message_chunk (5 times), ← response #8. A 'Tool details' expander is at the bottom."></p>
+
+Read it top to bottom: `initialize`, `session/new`, then two prompt turns. The second turn shows the pattern from our sequence diagram: the agent sends `tool_call` and `tool_call_update` notifications (reading and writing files), then streams `agent_message_chunk` notifications (the reply text), and finally the response closes the turn. This is the protocol in action — no abstraction, just the real messages.
 
 ### Update types
 
@@ -256,7 +300,7 @@ A few more features appear in everyday use:
 
 The [full method list](https://agentclientprotocol.com/protocol/v1/overview) covers more optional features. Each one is gated by a capability declaration, so nothing breaks if one side doesn't support it.
 
-That's Part II. You now know every message in the protocol's core flow. The next part puts a client in your hands.
+That's Part II. You now know every message in the protocol's core flow — and you've seen them in the inspector. The next part shows you how the lab is wired together and how to build your own client.
 
 ---
 
@@ -264,15 +308,25 @@ That's Part II. You now know every message in the protocol's core flow. The next
 
 *For engineers who want to run the protocol, build a client, or integrate an agent.*
 
+## How the lab works
+
+The screenshots you saw in Part I come from the [Part 3 lab](../03-hands-on/README.md). Here's how it's wired:
+
+<p align="center"><img src="../03-hands-on/diagrams/01-lab.png" width="560" alt="Architecture diagram. A Browser (index.html) talks over the web to a Relay (bridge.py). The relay starts one agent per chat via ACP over a pipe. Four agents are shown: Simulator (agent.py, no account), Claude Code (claude-agent-acp), Codex (codex-acp), and Kiro CLI (kiro-cli acp). All four agents read and write the same Trip folder (lab/trip) containing saved-places.csv and dhaka-plan.docx. Caption: Every chat gets its own agent and session. All of them share the folder."></p>
+
+The browser is the ACP client. It doesn't talk to agents directly — a Python relay (`bridge.py`) sits in between, translating WebSocket messages into the stdio pipe each agent expects. When you pick "Claude Code" from the dropdown, the relay spawns `claude-agent-acp` as a child process, sends `initialize` and `session/new`, and forwards your prompts as `session/prompt`. Every `session/update` from the agent flows back to the browser in real time.
+
+The trip folder (`lab/trip`) is the `cwd` for every session. When Claude Code writes `dhaka-plan.docx`, Codex can read it in the next session. That's the ACP design: the files carry over, the chat doesn't.
+
 ## Try it yourself
 
 Pick the path that fits where you are right now.
 
 ### Option A: the browser lab (no install)
 
-The [Part 3 lab](../03-hands-on/README.md) runs a trip-planning app in your browser with a built-in simulator agent — no AI account, no editor, no install. You'll see ACP sessions open, tool calls fire, and permission prompts appear, all from a web page. It works on a phone, too.
+The [Part 3 lab](../03-hands-on/README.md) runs in your browser with a built-in simulator agent — no AI account, no editor, no install needed. You'll see ACP sessions open, tool calls fire, and permission prompts appear, all from a web page. It even works on a phone.
 
-The lab also supports swapping in real agents (Claude Code, Codex, Kiro CLI) and even [continuing the session from your phone](../04-screens/README.md).
+The lab also supports swapping in real agents (Claude Code, Codex, Kiro CLI) and [continuing the session from your phone](../04-screens/README.md).
 
 ### Option B: a 43-line Python client
 
@@ -286,7 +340,7 @@ mkdir -p trip && cp data/saved-places.csv trip/ && cd trip
 python3 ../../../acp-explained/mini_client.py "Plan the weekend" -- python3 ../agent.py --ask
 ```
 
-You'll see the handshake, session setup, tool calls, a permission request, the reply streaming in chunks, and `stop reason: end_turn`. The simulator writes an output file into `trip/` (git-ignored).
+You'll see the handshake, session setup, tool calls, a permission request, the reply streaming in chunks, and `stop reason: end_turn`.
 
 Swap in a real agent by changing the command after `--`:
 
@@ -295,11 +349,9 @@ python3 mini_client.py "Describe README.md in one sentence" -- kiro-cli acp
 python3 mini_client.py "Describe README.md in one sentence" -- gemini --acp
 ```
 
-This client doesn't advertise `fs` or `terminal`, so agents read files from disk directly. A production editor would advertise both and render the updates in its UI.
-
 ### Option C: set up your editor
 
-If you have [Zed](https://zed.dev/) or a [JetBrains IDE](https://www.jetbrains.com/), you can install agents from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) in a few clicks and see the full experience — plans, diffs, permissions, terminal output — rendered natively.
+If you have [Zed](https://zed.dev/) or a [JetBrains IDE](https://www.jetbrains.com/), you can install agents from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) in a few clicks.
 
 **Zed.** Open the Agent Panel, pick an agent from the registry, start a thread. To add one manually:
 
@@ -372,7 +424,7 @@ For anything beyond experimentation, use an SDK — it handles the message loop,
 
 ## Go further
 
-The [Agent Client Protocol series](../README.md) tells the same story through Maya's weekend trip in Dhaka. It includes a hands-on lab where you switch between Claude Code, Codex, and Kiro CLI — and even carry the conversation to your phone.
+The [Agent Client Protocol series](../README.md) tells the same story through Maya's weekend trip in Dhaka. Each part goes deeper into one aspect of what you've read here.
 
 | Part | What it covers |
 | --- | --- |
