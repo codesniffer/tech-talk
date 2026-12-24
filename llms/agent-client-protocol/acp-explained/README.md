@@ -2,21 +2,23 @@
 
 **A complete guide** in the [Agent Client Protocol series](../README.md) · 25 min · 12 sections · Screenshots and diagrams throughout
 
-You know Claude, ChatGPT, and Gemini. The companies behind them build coding agents — Claude Code, Codex, Kiro CLI — that read your files, write code, and run commands inside your editor. But how does your editor talk to these agents? Through a protocol called **ACP**: the Agent Client Protocol.
+You know Claude, ChatGPT, and Gemini. The companies behind them build coding agents — Claude Code, Codex, Kiro CLI — that read your files, write code, and run commands inside your app. But how does your app talk to these agents? Through a protocol called **ACP**: the Agent Client Protocol.
 
-This guide explains ACP the way a networking textbook explains TCP/IP — start with the wire format, build up through each layer, then see the whole stack in action. You'll understand every message an editor and agent exchange, without running a single line of code.
+This guide explains ACP the way a networking textbook explains TCP/IP — start with the wire format, build up through each layer, then see the whole stack in action. You'll understand every message an app and agent exchange, without running a single line of code.
+
+> **Terminology:** This guide uses **app** for anything that hosts an agent — a code editor like VS Code, an IDE like IntelliJ, a CLI tool, or a web app. The ACP spec calls this the **client**.
 
 ---
 
 ## 1. The Problem
 
-Your editor already speaks a protocol you've probably never thought about: the [Language Server Protocol (LSP)](https://microsoft.github.io/language-server-protocol/).
+Your app already speaks a protocol you've probably never thought about: the [Language Server Protocol (LSP)](https://microsoft.github.io/language-server-protocol/).
 
-Every time your editor completes a function name or underlines a type error, it's talking to a **language server** — a program that understands one language. [Pyright](https://github.com/microsoft/pyright) understands Python. [clangd](https://clangd.llvm.org/) understands C++. Before LSP, ten editors and ten languages meant a hundred integrations — most of them half-baked. LSP fixed this: each language ships one server, each editor learns LSP once. Suddenly every editor works well with every language.
+Every time your app completes a function name or underlines a type error, it's talking to a **language server** — a program that understands one language. [Pyright](https://github.com/microsoft/pyright) understands Python. [clangd](https://clangd.llvm.org/) understands C++. Before LSP, ten apps and ten languages meant a hundred integrations — most of them half-baked. LSP fixed this: each language ships one server, each app learns LSP once. Suddenly every app works well with every language.
 
-AI coding agents have the same problem. Claude Code, Codex, and Kiro CLI all need to read files, propose edits, run commands, and ask for your permission — all inside your editor. But without a standard, every editor builds a custom integration for every agent. Three editors and three agents = nine integrations, and both numbers are growing.
+AI coding agents have the same problem. Claude Code, Codex, and Kiro CLI all need to read files, propose edits, run commands, and ask for your permission — all inside your app. But without a standard, every app builds a custom integration for every agent. Three apps and three agents = nine integrations, and both numbers are growing.
 
-**ACP is the LSP for AI agents.** Each agent implements it once. Each editor implements it once. Any editor can run any agent.
+**ACP is the LSP for AI agents.** Each agent implements it once. Each app implements it once. Any app can run any agent.
 
 <p align="center"><img src="diagrams/01-n-by-m.png" width="560" alt="Two panels. Without ACP: editors and agents connected by crossing lines — many custom integrations. With ACP: each side connects once to a shared protocol bar."></p>
 
@@ -24,35 +26,35 @@ AI coding agents have the same problem. Claude Code, Codex, and Kiro CLI all nee
 
 ## 2. Transport — JSON-RPC over Stdio
 
-Every protocol needs a transport layer. For HTTP it's TCP sockets. For ACP it's **standard I/O** — the same stdin/stdout pipes that connect any two Unix programs.
+Every protocol needs a transport layer. For HTTP it's TCP sockets. For ACP it's **standard I/O** (stdio) — the same stdin/stdout pipes that connect any two Unix programs. A **pipe** is just a one-way data stream between two processes: **stdin** is the input stream a process reads from, and **stdout** is the output stream it writes to.
 
-The editor launches the agent as a **child process** and talks to it through its stdin and stdout. No sockets, no ports, no network configuration — just a pipe between two processes on the same machine.
+The app launches the agent as a **child process** and talks to it through its stdin and stdout. No sockets, no ports, no network configuration — just a pipe between two processes on the same machine.
 
-<p align="center"><img src="../02-protocol/diagrams/01-pipe.png" width="560" alt="Editor and agent connected by stdin/stdout pipes."></p>
+<p align="center"><img src="../02-protocol/diagrams/01-pipe.png" width="560" alt="App and agent connected by stdin/stdout pipes."></p>
 
-Every message on the pipe is a single line of **JSON-RPC 2.0**. There are two kinds:
+Every message on the pipe is a single line of [**JSON-RPC 2.0**](https://www.jsonrpc.org/specification) — a lightweight remote procedure call protocol encoded as JSON. Each message is a JSON object with a `jsonrpc` version field and a `method` name. There are two kinds:
 
 **Requests** carry an `id` and expect a response:
 
-```json
+```jsonc
 {
   "jsonrpc": "2.0",
-  "id": 1,
-  "method": "session/new",
-  "params": { "cwd": "/my/project", "mcpServers": [] }
+  "id": 1,                                    // unique request identifier
+  "method": "session/new",                     // the RPC method to call
+  "params": { "cwd": "/my/project", "mcpServers": [] }  // method arguments
 }
 ```
 
 **Notifications** have no `id` and expect nothing back:
 
-```json
+```jsonc
 {
   "jsonrpc": "2.0",
-  "method": "session/update",
+  "method": "session/update",                  // no id — fire-and-forget
   "params": {
     "sessionId": "sess_abc",
     "update": {
-      "sessionUpdate": "agent_message_chunk",
+      "sessionUpdate": "agent_message_chunk",  // discriminator: what kind of update
       "content": { "type": "text", "text": "Here's the plan..." }
     }
   }
@@ -65,60 +67,56 @@ The rule is simple: if a message has an `id`, the other side must reply. If it d
 
 ## 3. Connect — Handshake and Authentication
 
-Before any work happens, the editor and agent agree on what they can do. This is the **initialize** handshake — ACP's equivalent of TCP's three-way handshake.
+Before any work happens, the app and agent agree on what they can do. This is the **initialize** handshake — ACP's equivalent of TCP's three-way handshake. The diagram below shows the full sequence from launch to first prompt:
 
 <p align="center"><img src="diagrams/03-lifecycle.png" width="560" alt="Five steps from launch to first prompt: Launch, initialize, authenticate, session/new, session/prompt."></p>
 
 ### The handshake
 
-**The editor sends `initialize`** with its protocol version and capabilities:
+The app sends `initialize` with its protocol version and the capabilities it offers to the agent — file access, terminal, etc.:
 
-```json
+```jsonc
 {
   "jsonrpc": "2.0", "id": 0,
   "method": "initialize",
   "params": {
-    "protocolVersion": 1,
+    "protocolVersion": 1,                     // protocol version the app speaks
     "clientCapabilities": {
-      "fs": { "readTextFile": true, "writeTextFile": true },
-      "terminal": true
+      "fs": { "readTextFile": true, "writeTextFile": true },  // file access offered
+      "terminal": true                        // terminal access offered
     },
-    "clientInfo": { "name": "my-editor", "version": "1.0" }
+    "clientInfo": { "name": "my-app", "version": "1.0" }     // app identity
   }
 }
 ```
 
-This says: *"I speak protocol version 1. I can let you read and write files, and run terminal commands."*
+The agent responds with its own capabilities — what it can do and what content types it accepts:
 
-**The agent responds** with its own capabilities:
-
-```json
+```jsonc
 {
   "jsonrpc": "2.0", "id": 0,
   "result": {
-    "protocolVersion": 1,
+    "protocolVersion": 1,                     // protocol version the agent speaks
     "agentCapabilities": {
-      "loadSession": true,
-      "promptCapabilities": { "image": true },
+      "loadSession": true,                    // can restore saved sessions
+      "promptCapabilities": { "image": true },// accepts images in prompts
       "sessionCapabilities": { "list": true, "resume": true, "close": true }
     },
     "agentInfo": { "name": "claude-code", "version": "1.0" },
-    "authMethods": []
+    "authMethods": []                         // empty = no auth required
   }
 }
 ```
-
-This says: *"I also speak version 1. I can handle images in prompts, load saved sessions, and list/resume/close them. No authentication required."*
 
 After this exchange, both sides know exactly what the other supports — which file operations are available, whether the terminal works, and what content types the agent accepts.
 
 ### Authentication
 
-If the agent returns `authMethods` in its initialize response, the editor must authenticate before continuing. The agent might require an API key, an OAuth token, or a terminal-based login. The editor calls `authenticate` with the credentials.
+If the agent returns `authMethods` in its initialize response, the app must authenticate before continuing. The agent might require an API key, an OAuth token, or a terminal-based login. The app calls `authenticate` with the credentials.
 
 The protocol also supports ongoing auth management:
 - **`auth/status`** — check whether the agent is still authenticated
-- **`auth/status_update`** — the agent notifies the editor when auth state changes (e.g., token expired)
+- **`auth/status_update`** — the agent notifies the app when auth state changes (e.g., token expired)
 - **`logout`** — end the authenticated session
 
 Authentication is optional — many local agents work without it. But for cloud-hosted or commercial agents, it's how the agent verifies who's calling.
@@ -127,22 +125,24 @@ Authentication is optional — many local agents work without it. But for cloud-
 
 ## 4. Sessions — Conversations with Context
 
-With the connection established, the editor opens a **session** — a conversation tied to a specific project folder.
+With the connection established, the app opens a **session** — a conversation tied to a specific project folder. The diagram below shows the three steps every agent follows: initialize once, open a session once, then prompt repeatedly:
 
 <p align="center"><img src="../02-protocol/diagrams/02-setup.png" width="560" alt="Three steps every agent follows: initialize, session/new, session/prompt. Steps 1 and 2 happen once. Step 3 repeats for every question."></p>
 
 ### Opening a session
 
-```json
+The app sends `session/new` with the project directory and any external tool servers the agent should connect to:
+
+```jsonc
 {
   "jsonrpc": "2.0", "id": 1,
   "method": "session/new",
   "params": {
-    "cwd": "/home/user/my-project",
-    "mcpServers": [
+    "cwd": "/home/user/my-project",           // project root directory
+    "mcpServers": [                            // external tool servers (MCP)
       {
-        "name": "filesystem",
-        "command": "/usr/bin/mcp-fs",
+        "name": "filesystem",                  // server name
+        "command": "/usr/bin/mcp-fs",          // how to launch it
         "args": ["--stdio"],
         "env": []
       }
@@ -157,8 +157,11 @@ The two required fields:
 
 The agent responds with a **session ID** — the handle for every subsequent message in this conversation:
 
-```json
-{ "jsonrpc": "2.0", "id": 1, "result": { "sessionId": "sess_abc123" } }
+```jsonc
+{
+  "jsonrpc": "2.0", "id": 1,
+  "result": { "sessionId": "sess_abc123" }     // use this ID in all future messages
+}
 ```
 
 ### Session lifecycle
@@ -175,64 +178,90 @@ Sessions aren't just created and abandoned. The protocol defines a full lifecycl
 | `session/delete` | Permanently remove a session |
 | `session/set_title` | Give a session a human-readable name |
 
-Each method beyond `session/new` requires the agent to advertise the matching capability during initialization. This is the capability negotiation from Section 3 at work — the editor only calls what the agent said it supports.
+Here's how sessions move through states:
+
+```
+                 session/new
+                     │
+                     ▼
+              ┌─────────────┐
+              │    ACTIVE    │◄──── session/load
+              │              │◄──── session/resume
+              └──────┬───────┘
+                     │
+              session/close
+                     │
+                     ▼
+              ┌─────────────┐
+              │    CLOSED    │
+              │ (restorable) │
+              └──────┬───────┘
+                     │
+             session/delete
+                     │
+                     ▼
+              ┌─────────────┐
+              │   DELETED    │
+              │ (permanent)  │
+              └─────────────┘
+```
+
+Each method beyond `session/new` requires the agent to advertise the matching capability during initialization. This is the capability negotiation from Section 3 at work — the app only calls what the agent said it supports.
 
 ---
 
 ## 5. Turns — Prompt, Stream, Respond
 
-A **turn** is one cycle: the user asks a question, the agent works on it, and the agent finishes. This is the heartbeat of ACP.
+A **turn** is one cycle: the user asks a question, the agent works on it, and the agent finishes. This is the heartbeat of ACP. The sequence diagram below shows the full flow — prompt in, streaming updates back, response out:
 
 <p align="center"><img src="../02-protocol/diagrams/03-turn.png" width="560" alt="Sequence diagram of one turn: session/prompt from app to agent, then tool_call, tool_call_update, agent_message_chunk notifications flowing back, ending with the response carrying stopReason: end_turn."></p>
 
 ### Sending a prompt
 
-The editor sends `session/prompt` with the user's message:
+The app sends `session/prompt` with the user's message. This is a request (it has an `id`), so the response won't come until the agent finishes the entire turn — which could take seconds or minutes. Everything in between arrives as notifications:
 
-```json
+```jsonc
 {
   "jsonrpc": "2.0", "id": 2,
   "method": "session/prompt",
   "params": {
-    "sessionId": "sess_abc123",
+    "sessionId": "sess_abc123",                // which session to prompt
     "prompt": [{ "type": "text", "text": "Add a test for the login function" }]
   }
 }
 ```
 
-This is a request (it has `id: 2`). The response won't come until the agent finishes the entire turn — which could take seconds or minutes. Everything in between arrives as notifications.
-
 ### Streaming updates
 
-The agent streams progress as `session/update` notifications. Each carries a `sessionUpdate` discriminator that tells the editor what kind of update it is:
+The agent streams progress as `session/update` notifications. Each carries a `sessionUpdate` discriminator that tells the app what kind of update it is.
 
 **Tool calls** — the agent is doing something:
 
-```json
+```jsonc
 {
   "jsonrpc": "2.0", "method": "session/update",
   "params": {
     "sessionId": "sess_abc123",
     "update": {
-      "sessionUpdate": "tool_call",
-      "toolCallId": "call_001",
-      "title": "Reading auth.py",
-      "kind": "read",
-      "status": "pending"
+      "sessionUpdate": "tool_call",            // discriminator: this is a tool call
+      "toolCallId": "call_001",                // unique ID for this tool call
+      "title": "Reading auth.py",              // human-readable description
+      "kind": "read",                          // read | edit | execute | search | ...
+      "status": "pending"                      // pending → in_progress → completed | failed
     }
   }
 }
 ```
 
-Tool kinds include `read`, `edit`, `delete`, `execute`, `search`, `fetch`, and `think`. The editor uses these to pick icons and display treatment.
+Tool kinds include `read`, `edit`, `delete`, `execute`, `search`, `fetch`, and `think`. The app uses these to pick icons and display treatment.
 
-**Tool call updates** — progress on a running tool:
+**Tool call updates** — progress on a running tool. Status flows `pending` → `in_progress` → `completed` (or `failed`):
 
-```json
+```jsonc
 {
   "sessionUpdate": "tool_call_update",
-  "toolCallId": "call_001",
-  "status": "completed",
+  "toolCallId": "call_001",                    // matches the tool_call above
+  "status": "completed",                       // final status
   "content": [{
     "type": "content",
     "content": { "type": "text", "text": "def login(user, pw): ..." }
@@ -240,29 +269,27 @@ Tool kinds include `read`, `edit`, `delete`, `execute`, `search`, `fetch`, and `
 }
 ```
 
-Tool status flows: `pending` → `in_progress` → `completed` (or `failed`).
-
 **Message chunks** — the agent's response, streaming word by word:
 
-```json
+```jsonc
 {
   "sessionUpdate": "agent_message_chunk",
-  "messageId": "msg_001",
+  "messageId": "msg_001",                      // groups chunks into one message
   "content": { "type": "text", "text": "I'll add a test for the login function..." }
 }
 ```
 
 ### Permission requests
 
-Before a risky action — writing a file, running a command — the agent can ask for approval:
+Before a risky action — writing a file, running a command — the agent can ask for approval. This is a request (it has an `id`), so the app must respond:
 
-```json
+```jsonc
 {
   "jsonrpc": "2.0", "id": 5,
   "method": "session/request_permission",
   "params": {
     "sessionId": "sess_abc123",
-    "toolCall": { "toolCallId": "call_002" },
+    "toolCall": { "toolCallId": "call_002" },  // which tool call needs approval
     "options": [
       { "optionId": "allow", "name": "Allow once", "kind": "allow_once" },
       { "optionId": "always", "name": "Always allow", "kind": "allow_always" },
@@ -272,14 +299,17 @@ Before a risky action — writing a file, running a command — the agent can as
 }
 ```
 
-This is a request (it has an `id`), so the editor must respond. The editor shows the options to the user, who decides. The agent remembers "always" decisions for the rest of the session.
+The app shows the options to the user, who decides. The agent remembers "always" decisions for the rest of the session.
 
 ### The turn ends
 
-When the agent finishes, it responds to the original `session/prompt` request:
+When the agent finishes, it responds to the original `session/prompt` request with a stop reason:
 
-```json
-{ "jsonrpc": "2.0", "id": 2, "result": { "stopReason": "end_turn" } }
+```jsonc
+{
+  "jsonrpc": "2.0", "id": 2,
+  "result": { "stopReason": "end_turn" }       // matches the original request id
+}
 ```
 
 | Stop reason | Meaning |
@@ -290,56 +320,67 @@ When the agent finishes, it responds to the original `session/prompt` request:
 | `max_turn_requests` | Too many model calls in one turn |
 | `refusal` | The agent declined to continue |
 
-After the response, the session stays open. The editor can send another `session/prompt` to continue the conversation.
+After the response, the session stays open. The app can send another `session/prompt` to continue the conversation.
 
 ---
 
 ## 6. Capabilities — What Agents Can Do
 
-During a turn, the agent doesn't just think and talk — it **acts**. ACP defines capability layers that let the agent interact with the user's environment, all mediated by the editor.
+During a turn, the agent doesn't just think and talk — it **acts**. ACP defines capability layers that let the agent interact with the user's environment, all mediated by the app. The diagram below shows where ACP sits in the architecture:
 
-<p align="center"><img src="diagrams/02-where-acp-sits.png" width="560" alt="Architecture diagram: Editor on the left, connected via ACP to the Agent in the middle, which connects to the LLM and MCP tool servers on the right."></p>
+<p align="center"><img src="diagrams/02-where-acp-sits.png" width="560" alt="Architecture diagram: App on the left, connected via ACP to the Agent in the middle, which connects to the LLM and MCP tool servers on the right."></p>
 
 ### Filesystem
 
-The agent reads and writes files **through the editor**, not directly. This lets the editor show diffs, track changes, and enforce policies.
+The agent reads and writes files **through the app**, not directly. This lets the app show diffs, track changes, and enforce policies:
 
-```json
-{"method": "fs/read_text_file",
- "params": {"sessionId": "sess_abc", "path": "/home/user/project/auth.py"}}
+```jsonc
+{
+  "method": "fs/read_text_file",
+  "params": {
+    "sessionId": "sess_abc",                   // which session
+    "path": "/home/user/project/auth.py"       // absolute file path
+  }
+}
 ```
 
-The editor returns the file contents. For writes, the agent sends the new text and the editor can show a diff before applying it. Both methods require the editor to have advertised the matching capability (`fs.readTextFile`, `fs.writeTextFile`) during initialization.
+The app returns the file contents. For writes, the agent sends the new text and the app can show a diff before applying it. Both methods require the app to have advertised the matching capability (`fs.readTextFile`, `fs.writeTextFile`) during initialization.
 
 ### Terminals
 
-The agent runs commands through the editor's terminal system:
+The agent runs commands through the app's terminal system:
 
-```json
-{"method": "terminal/create",
- "params": {"sessionId": "sess_abc", "command": "npm", "args": ["test"],
-            "cwd": "/home/user/project"}}
+```jsonc
+{
+  "method": "terminal/create",
+  "params": {
+    "sessionId": "sess_abc",
+    "command": "npm",                          // command to run
+    "args": ["test"],                          // command arguments
+    "cwd": "/home/user/project"                // working directory
+  }
+}
 ```
 
-The editor starts the command and returns a `terminalId`. The agent can then:
+The app starts the command and returns a `terminalId`. The agent can then:
 - **`terminal/output`** — read the output so far
 - **`terminal/wait_for_exit`** — block until the command finishes
 - **`terminal/kill`** — terminate the command
 - **`terminal/release`** — free the terminal's resources
 
-The editor runs the command itself and applies its own security policies — the agent's permission request does not bypass them.
+The app runs the command itself and applies its own security policies — the agent's permission request does not bypass them.
 
 ### MCP — External tools
 
-[MCP (Model Context Protocol)](https://modelcontextprotocol.io) connects agents to external data sources and tools — databases, APIs, documentation servers. The editor passes MCP server configurations when creating a session (`mcpServers` in `session/new`), and the agent connects to them.
+[MCP (Model Context Protocol)](https://modelcontextprotocol.io) connects agents to external data sources and tools — databases, APIs, documentation servers. The app passes MCP server configurations when creating a session (`mcpServers` in `session/new`), and the agent connects to them.
 
-ACP handles the **editor ↔ agent** channel. MCP handles the **agent ↔ tools** channel. Together they give the agent access to both your local environment and external services.
+ACP handles the **app ↔ agent** channel. MCP handles the **agent ↔ tools** channel. Together they give the agent access to both your local environment and external services.
 
 ### Plans and modes
 
-Agents can share their **execution plan** before acting:
+Agents can share their **execution plan** before acting. The plan arrives as a `session/update` notification with structured entries:
 
-```json
+```jsonc
 {
   "sessionUpdate": "plan",
   "entries": [
@@ -350,7 +391,7 @@ Agents can share their **execution plan** before acting:
 }
 ```
 
-The editor shows this plan to the user. As the agent works, it sends `plan_update` notifications to mark entries as in-progress or completed.
+The app shows this plan to the user. As the agent works, it sends `plan_update` notifications to mark entries as in-progress or completed.
 
 Sessions can also switch **modes** via `session/set_mode` — for example, between a planning mode (think but don't act) and an auto-approve mode (act without asking). The available modes and their effects are agent-specific.
 
@@ -365,12 +406,12 @@ A remote agent runs in the cloud or on separate infrastructure. Instead of stdin
 | | Local agent | Remote agent |
 |---|---|---|
 | **Transport** | stdin/stdout | HTTP or WebSocket |
-| **Process** | Editor's child process | Separate server |
+| **Process** | App's child process | Separate server |
 | **Latency** | Microseconds | Network-dependent |
 | **Protocol messages** | Identical | Identical |
 | **Capability negotiation** | Same | Same |
 
-The protocol layer is identical — `initialize`, `session/new`, `session/prompt`, `session/update` — only the bytes travel differently. An editor that supports both transports can switch between a local agent and a cloud-hosted agent with no changes to its protocol handling.
+The protocol layer is identical — `initialize`, `session/new`, `session/prompt`, `session/update` — only the bytes travel differently. An app that supports both transports can switch between a local agent and a cloud-hosted agent with no changes to its protocol handling.
 
 Remote transport is still being finalized in the ACP specification. The local stdio transport is fully specified and widely implemented today. As remote support matures, the same protocol you've learned in this guide will work across the network.
 
@@ -414,19 +455,19 @@ When you switch agents, the app starts a new ACP session pointing to the same pr
 
 ### Under the hood — the message log
 
-Every ACP message is inspectable. Here's the raw protocol exchange — `initialize`, `session/new`, `session/prompt`, and all the `session/update` notifications streaming back:
+Every ACP message is inspectable. The screenshot below shows the raw protocol exchange — `initialize`, `session/new`, `session/prompt`, and all the `session/update` notifications streaming back:
 
-<p align="center"><img src="../03-hands-on/images/sim-acp.png" width="560" alt="ACP message inspector showing the raw JSON-RPC messages between editor and agent."></p>
+<p align="center"><img src="../03-hands-on/images/sim-acp.png" width="560" alt="ACP message inspector showing the raw JSON-RPC messages between app and agent."></p>
 
-Each line is one of the JSON-RPC messages from Sections 2–5. The protocol is transparent — there's nothing hidden between the editor and the agent.
+Each line is one of the JSON-RPC messages from Sections 2–5. The protocol is transparent — there's nothing hidden between the app and the agent.
 
 ---
 
 ## 9. From Protocol to Code — Pseudo-Code
 
-You've seen the protocol layers (Sections 2–6) and a working app (Section 8). Now let's translate the protocol into code — first as pseudo-code, then as real Python in the next section.
+You've seen the protocol layers (Sections 2–6) and a working app (Section 8). Now let's translate the protocol into code — first as pseudo-code, then as real Python in the next section. The diagram below shows a complete turn from the app's perspective:
 
-<p align="center"><img src="diagrams/04-turn-in-editor.png" width="560" alt="A complete turn in an editor: the prompt goes in, tool calls and message chunks stream back, the response closes the turn."></p>
+<p align="center"><img src="diagrams/04-turn-in-editor.png" width="560" alt="A complete turn in an app: the prompt goes in, tool calls and message chunks stream back, the response closes the turn."></p>
 
 ### Launch and initialize
 
@@ -438,7 +479,7 @@ send(agent, {
   params: {
     protocolVersion: 1,
     clientCapabilities: { fs: { readTextFile: true }, terminal: true },
-    clientInfo: { name: "my-client", version: "0.1" }
+    clientInfo: { name: "my-app", version: "0.1" }
   }
 })
 
@@ -514,7 +555,7 @@ session2 = receive(agent2).result.sessionId
 
 ## 10. From Pseudo-Code to Python — `mini_client.py`
 
-Here's the pseudo-code from Section 9 as a **runnable 43-line Python script**. Standard library only — no dependencies.
+Here's the pseudo-code from Section 9 as a **runnable 43-line Python script**. Standard library only — no dependencies. The screenshot below shows the chat app this client powers:
 
 <p align="center"><img src="../03-hands-on/images/sim-swap.png" width="560" alt="A chat application running with an agent, showing a conversation with tool calls and responses."></p>
 
@@ -558,7 +599,7 @@ def call(method, params):
 
 
 call("initialize", {"protocolVersion": 1, "clientCapabilities": {},
-                    "clientInfo": {"name": "mini-client", "version": "0.1"}})
+                    "clientInfo": {"name": "mini-app", "version": "0.1"}})
 session = call("session/new",
                {"cwd": os.getcwd(), "mcpServers": []})["sessionId"]
 result  = call("session/prompt",
@@ -586,13 +627,13 @@ The `call` function is the protocol loop from Section 9: send a request, process
 
 ## 11. The Full Picture
 
-You now understand the core protocol — transport, handshake, sessions, turns, and capabilities. Real-world agents use several additional features that build on these same layers.
+You now understand the core protocol — transport, handshake, sessions, turns, and capabilities. Real-world agents use several additional features that build on these same layers. The screenshot below shows the same ACP-powered app running on a phone — same protocol, different screen:
 
 <p align="center"><img src="../04-screens/images/phone-swap.png" width="300" alt="The chat app running on a phone, showing the same ACP-powered conversation on a mobile screen."></p>
 
 ### Elicitations (extends §5 — Turns)
 
-Permission requests are yes/no. **Elicitations** let the agent ask structured questions — forms with text fields, dropdowns, or URLs. The agent sends `elicitation/create`; the editor renders the form; the user fills it in; the editor sends `elicitation/complete`. This is how an agent might ask *"Which database should I connect to?"* or *"What branch should I deploy?"*
+Permission requests are yes/no. **Elicitations** let the agent ask structured questions — forms with text fields, dropdowns, or URLs. The agent sends `elicitation/create`; the app renders the form; the user fills it in; the app sends `elicitation/complete`. This is how an agent might ask *"Which database should I connect to?"* or *"What branch should I deploy?"*
 
 ### Context compaction (extends §4 — Sessions)
 
@@ -600,18 +641,18 @@ Long conversations fill up the context window. When this happens, the agent can 
 
 ### Usage and cost (extends §5 — Turns)
 
-After processing, the agent can report token usage and cost:
+After processing, the agent can report token usage and cost via a `session/update` notification:
 
-```json
+```jsonc
 {
   "sessionUpdate": "usage_update",
-  "used": 4200,
-  "size": 128000,
-  "cost": { "amount": 0.003, "currency": "USD" }
+  "used": 4200,                                // tokens consumed this turn
+  "size": 128000,                              // total context window size
+  "cost": { "amount": 0.003, "currency": "USD" }  // cost of this turn
 }
 ```
 
-`used` is the number of tokens consumed, `size` is the total context window. Editors use this to show a progress bar and running cost.
+Apps use `used` and `size` to show a context-window progress bar, and `cost` to display a running total.
 
 ### Extensibility
 
@@ -622,13 +663,13 @@ ACP is designed to grow without breaking existing implementations:
 - **Custom capabilities** — advertised during initialization, so both sides know what's available
 - **Conventions** — object keys use `camelCase`, discriminator values use `snake_case`, file paths must be absolute, line numbers are 1-based
 
-These rules keep the protocol predictable as it evolves. An editor that ignores fields it doesn't understand will keep working as agents add new features.
+These rules keep the protocol predictable as it evolves. An app that ignores fields it doesn't understand will keep working as agents add new features.
 
 ---
 
 ## 12. Go Further
 
-ACP is an open protocol, actively developed at [agentclientprotocol.com](https://agentclientprotocol.com). Editors like Zed are implementing it. Agents like Claude Code already speak it. The ecosystem is growing.
+ACP is an open protocol, actively developed at [agentclientprotocol.com](https://agentclientprotocol.com). Apps like Zed are implementing it. Agents like Claude Code already speak it. The ecosystem is growing.
 
 ### Try it yourself
 

@@ -28,7 +28,7 @@ def call(method, params):
         if msg.get("id") == next_id and "method" not in msg:
             return msg.get("result", msg.get("error"))
         if msg.get("method") == "session/request_permission":   # the agent asks us
-            option = msg["params"]["options"][0]["optionId"]      # a real editor asks the user
+            option = msg["params"]["options"][0]["optionId"]      # a real app asks the user
             send({"jsonrpc": "2.0", "id": msg["id"], "result": {"outcome": {"outcome": "selected", "optionId": option}}})
         elif "id" in msg and "method" in msg:                      # a method we didn't offer
             send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": "Method not found"}})
