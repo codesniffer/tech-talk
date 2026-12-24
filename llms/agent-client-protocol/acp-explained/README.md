@@ -1,439 +1,650 @@
 # The Agent Client Protocol, Explained
 
-**A complete guide** in the [Agent Client Protocol series](../README.md) · 20 min · 5 diagrams · 8 screenshots · A small client you can run
+**A complete guide** in the [Agent Client Protocol series](../README.md) · 25 min · 12 sections · Screenshots and diagrams throughout
 
-You're in your editor. You ask an AI agent to write a test. It reads your file, drafts the code, asks permission, writes it, runs the suite — all without leaving the window. Then a thought: *what if a different agent would write it better?* You switch agents, ask the same question, and compare side by side. No copy-pasting, no new windows, no lost context.
+You know Claude, ChatGPT, and Gemini. The companies behind them build coding agents — Claude Code, Codex, Kiro CLI — that read your files, write code, and run commands inside your editor. But how does your editor talk to these agents? Through a protocol called **ACP**: the Agent Client Protocol.
 
-That seamless switch works because both agents speak the same protocol: **ACP**, the Agent Client Protocol.
-
-This guide tells the story of ACP in three acts. **Part I** explains the idea — no code, no jargon, just the problem and the solution. **Part II** opens the hood and traces the actual messages between an editor and an agent. **Part III** puts a client in your hands. Start anywhere, stop when you have what you need. Every section includes screenshots and annotated examples, so you can follow the full story even from your phone.
+This guide explains ACP the way a networking textbook explains TCP/IP — start with the wire format, build up through each layer, then see the whole stack in action. You'll understand every message an editor and agent exchange, without running a single line of code.
 
 ---
 
-# Part I — The Idea
-
-*For anyone who uses AI coding agents, or is curious about them.*
-
-## Why we needed another protocol
+## 1. The Problem
 
 Your editor already speaks a protocol you've probably never thought about: the [Language Server Protocol (LSP)](https://microsoft.github.io/language-server-protocol/).
 
-Every time your editor completes a function name, underlines a type error, or jumps to a definition, it's talking to a **language server** — a small program that understands one language deeply. [Pyright](https://github.com/microsoft/pyright) understands Python. [Eclipse JDT LS](https://github.com/eclipse-jdtls/eclipse.jdt.ls) understands Java. [clangd](https://clangd.llvm.org/) understands C++.
+Every time your editor completes a function name or underlines a type error, it's talking to a **language server** — a program that understands one language. [Pyright](https://github.com/microsoft/pyright) understands Python. [clangd](https://clangd.llvm.org/) understands C++. Before LSP, ten editors and ten languages meant a hundred integrations — most of them half-baked. LSP fixed this: each language ships one server, each editor learns LSP once. Suddenly every editor works well with every language.
 
-Before LSP existed, every editor had to build its own integration for every language. Ten editors and ten languages meant a hundred integrations — most of them half-baked. LSP fixed this by defining one shared conversation. Each language ships one server. Each editor learns LSP once. Suddenly every editor works well with every language.
+AI coding agents have the same problem. Claude Code, Codex, and Kiro CLI all need to read files, propose edits, run commands, and ask for your permission — all inside your editor. But without a standard, every editor builds a custom integration for every agent. Three editors and three agents = nine integrations, and both numbers are growing.
 
-AI agents have the same problem today. An agent reads your files, proposes edits, runs commands, and asks for your approval. You want all of that inside your editor — diffs in the diff view, terminal output in the terminal, permission prompts where you expect them. But without a standard, every editor has to build a custom integration for every agent. Three editors and three agents already means nine integrations, and both numbers are growing fast.
+**ACP is the LSP for AI agents.** Each agent implements it once. Each editor implements it once. Any editor can run any agent.
 
-**ACP is the LSP for AI agents.** Each agent implements the protocol once. Each editor implements it once. Any editor can now run any agent.
-
-<p align="center"><img src="diagrams/01-n-by-m.png" width="560" alt="Two panels. Without ACP: three editors (Zed, JetBrains, Neovim) each connect to three agents (Claude Code, Gemini CLI, Kiro CLI) with crossing lines — nine custom integrations. With ACP: each editor and each agent connects once to a central ACP bar."></p>
-
-| | LSP | ACP |
-| --- | --- | --- |
-| Connects | Editor ↔ language server | Editor ↔ AI agent |
-| Examples | Pyright, JDT LS, clangd | Claude Code, Gemini CLI, Kiro CLI |
-| Gives you | Completions, errors, go-to-definition | Plans, edits, commands, answers |
-| Runs as | A child process of the editor | A child process of the editor |
-| Messages | JSON-RPC | JSON-RPC |
-
-[Zed](https://zed.dev/docs/ai/external-agents) introduced ACP. [JetBrains](https://www.jetbrains.com/help/ai-assistant/acp.html) adopted it. The [official registry](https://agentclientprotocol.com/get-started/registry) now lists over 20 editors and more than 50 agents.
-
-## Where ACP sits
-
-Before going deeper, it helps to see the big picture: what talks to what, and what stays out of the conversation.
-
-<p align="center"><img src="diagrams/02-where-acp-sits.png" width="560" alt="An editor box and an agent box joined by a mint ACP box: JSON-RPC 2.0 over stdio, agent is a child process. Below the editor is the project folder. Below the agent are its AI model (with its own sign-in) and MCP servers for tools and data."></p>
-
-Three things to notice:
-
-**ACP doesn't carry model traffic.** The agent calls its AI model directly, using its own credentials. Your editor never sees an API key, and the protocol carries no prompts to the LLM — only the structured results the agent produces.
-
-**ACP isn't MCP.** You may have heard of the [Model Context Protocol](https://modelcontextprotocol.io/). MCP connects an agent to external tools and data sources — databases, APIs, file systems. ACP connects the agent to your editor. They work together: your editor can tell the agent which MCP servers to use, and the agent uses MCP to talk to those tools while using ACP to talk back to you.
-
-**The editor owns the screen.** How diffs, plans, and permission prompts look is entirely up to the editor. The agent reports *what happened*; the editor decides *how to present it*.
-
-## What an ACP app looks like
-
-To make this concrete, let's look at a real application built on ACP: a trip planner. It's a simple chat app with a dropdown to pick an agent. You type a request ("Plan my weekend"), and the agent reads files, makes tool calls, and writes results — all through ACP.
-
-<p align="center"><img src="../01-bridge/diagrams/03-trip-planner.png" width="520" alt="A trip planner app with an Agent dropdown showing three options: Claude Code, Codex, and Kiro CLI. The user typed 'Plan my weekend.' The agent reads saved-places.txt from the Dhaka trip folder and writes dhaka-plan.docx back to it. Caption: Pick any agent. It works on the same folder."></p>
-
-The dropdown is the key. Because every agent in the list speaks ACP, the app doesn't need separate code for each one. It sends the same `initialize`, `session/new`, and `session/prompt` messages to whichever agent you pick. The agent does the rest.
-
-Here's what it looks like when you actually use it. This is the lab's simulator agent — a Python script that mimics ACP behavior without calling a real AI model. You ask it to swap days in a weekend plan, and it reads the file, makes the change, and writes it back:
-
-<p align="center"><img src="../03-hands-on/images/sim-swap.png" width="560" alt="The lab's browser UI showing the Simulator agent. The user asked 'What did I ask you before?' The agent replied 'This is a new conversation, so I have no earlier messages. I don't know what you asked other agents. I can read the files in the folder.' Then the user asked to swap day 2 and day 3 in the plan. The agent shows the updated itinerary and a tool call summary: Read dhaka-plan.docx, Write dhaka-plan.docx. The left sidebar shows sessions, and the bottom-left shows the shared trip folder with dhaka-plan.docx and saved-places.csv."></p>
-
-Notice the bottom of the chat: **"2 tool calls in this turn" — Read dhaka-plan.docx, Write dhaka-plan.docx.** Those are ACP tool calls. The agent asked to read a file, got the contents, modified them, asked to write the file back, and the app showed the result. That's a full ACP turn, rendered as a simple chat.
-
-Also notice what happened when the user asked *"What did I ask you before?"* — the agent said **"This is a new conversation, so I have no earlier messages."** That's ACP's design: each session starts fresh. The agent doesn't inherit chat history from a previous session.
-
-## Switching agents: the real payoff
-
-Here's where ACP delivers. You close the simulator chat, pick Claude Code from the dropdown, and ask the same question. Claude Code works in the same trip folder, reads the same `dhaka-plan.docx`, and gives its own answer — with 8 tool calls, including writing a Python script to generate the plan:
-
-<p align="center"><img src="../03-hands-on/images/claude.png" width="560" alt="Claude Code answering in the lab. The left sidebar shows four sessions — Simulator, Claude Code, Codex, and Kiro CLI — all asking 'What did I ask you before?' Claude Code made 8 tool calls including ls, Read saved-places.csv, python3 commands, and file writes. The status bar shows 'Claude Agent 0.118.0 · session 50db1c5a...'"></p>
-
-Switch again to Codex. Same question, same folder, different approach — Codex replaced walking activities with rickshaw transport and ran 8 tool calls of its own:
-
-<p align="center"><img src="../03-hands-on/images/codex.png" width="560" alt="Codex answering in the lab. It made 8 tool calls, mostly python3 scripts. It updated dhaka-plan.docx, replacing walking references with rickshaw and car transport. The status bar shows 'Codex 2.16.1 · session 01a29902...'"></p>
-
-Switch once more to Kiro CLI. It added an evening boat ride to Day 1 with 4 tool calls, including backing up the original file first:
-
-<p align="center"><img src="../03-hands-on/images/kiro.png" width="560" alt="Kiro CLI answering in the lab. It made 4 tool calls: list workspace files, read the plan, back up the file, and insert the evening boat ride. The status bar shows 'Kiro CLI · session sess_b88bcfd6...'"></p>
-
-Look at the left sidebar in that last screenshot. Four sessions are stacked up: Simulator, Claude Code, Codex, Kiro CLI. Each one is a separate ACP session, running a separate agent process, but all four share the same trip folder. That's the whole point.
-
-<p align="center"><img src="../01-bridge/diagrams/05-switch.png" width="520" alt="Three numbered agents — Claude Code writes the plan, Codex says 'less walking', Kiro CLI says 'add a boat ride'. All three read and write the same Dhaka trip folder containing saved-places.txt and dhaka-plan.docx. Caption: Carries over: the app and the files. Starts fresh: each agent's chat memory."></p>
-
-**What carries over:** The project folder. Every agent works in the same directory and sees the files the previous agent wrote.
-
-**What doesn't:** The conversation. ACP has no message to hand off a chat transcript between agents. Each new agent starts with a blank slate — it knows only the files and whatever you tell it next. That's why keeping context in the project (a plan file, a test, a code comment) matters: it's visible to every agent that follows.
-
-## It works on your phone, too
-
-The same ACP session can be accessed from a phone. The lab supports pairing a mobile browser — you scan a QR code, and the phone becomes a second screen for the same session. Here's Claude Code running on a phone:
-
-<p align="center"><img src="../04-screens/images/phone-claude-running.png" width="280" alt="Claude Code running on a phone. The status bar says 'Claude Code Running'. The user asked to read dhaka-plan.docx and add one food stop to each day. Two tool calls are shown: ls and python3. Claude says 'I'll look at the file first.'"></p>
-
-And here's the simulator on a phone after switching agents — the same "swap day 2 and day 3" conversation from the laptop, now continuing on mobile:
-
-<p align="center"><img src="../04-screens/images/phone-swap.png" width="280" alt="Simulator running on a phone. The user asked to swap day 2 and day 3. The agent shows the updated 3-day itinerary, then '2 tool calls in this turn: Read dhaka-plan.docx, Write dhaka-plan.docx.' At the bottom: Simulator 2.0 · session sim-5c84f206."></p>
-
-ACP doesn't define how the UI looks — just the messages. The same protocol that powered the desktop chat app above also powers this phone view. That's the editor-owns-the-screen principle at work.
-
-That's Part I. You've seen the idea, the app, the screenshots, and the agent-switching workflow. If you're a user who wants to understand what's happening when you switch agents, you have the full picture. The next part opens the protocol and traces the actual messages.
+<p align="center"><img src="diagrams/01-n-by-m.png" width="560" alt="Two panels. Without ACP: editors and agents connected by crossing lines — many custom integrations. With ACP: each side connects once to a shared protocol bar."></p>
 
 ---
 
-# Part II — The Protocol
+## 2. Transport — JSON-RPC over Stdio
 
-*For developers who want to understand how ACP works, message by message.*
+Every protocol needs a transport layer. For HTTP it's TCP sockets. For ACP it's **standard I/O** — the same stdin/stdout pipes that connect any two Unix programs.
 
-This part traces a single request through the protocol. Imagine you have a TypeScript project open in an editor that supports ACP. An agent — Kiro CLI — is connected. You open `src/date.ts` and type:
+The editor launches the agent as a **child process** and talks to it through its stdin and stdout. No sockets, no ports, no network configuration — just a pipe between two processes on the same machine.
 
-> Add a test for `parseDate`.
+<p align="center"><img src="../02-protocol/diagrams/01-pipe.png" width="560" alt="Editor and agent connected by stdin/stdout pipes."></p>
 
-We'll follow every message, from the moment the agent starts to the moment it finishes.
+Every message on the pipe is a single line of **JSON-RPC 2.0**. There are two kinds:
 
-## The connection
-
-When you start a thread, the editor launches the agent's command (`kiro-cli acp`) as a child process. They communicate through standard I/O.
-
-- The editor writes messages to the agent's **stdin**.
-- The agent writes messages to its **stdout**.
-- Each message is one line of [JSON-RPC 2.0](https://www.jsonrpc.org/specification).
-- The agent uses **stderr** for logs — never stdout.
-
-JSON-RPC defines three kinds of message:
-
-| Kind | Has an `id`? | Example |
-| --- | --- | --- |
-| **Request** | Yes — expects a reply | "Start a session" |
-| **Response** | Same `id` as the request | "Here's the session ID" |
-| **Notification** | No — fire and forget | "I'm reading `date.ts` now" |
-
-Both sides send requests. The editor asks the agent to do work. The agent asks the editor for help — to read a file, show a permission prompt, or run a command.
-
-<details>
-<summary><strong>Under the hood — a request, a notification, and a response</strong></summary>
-
-```json
-→ {"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"sess_7f3a","prompt":[{"type":"text","text":"Add a test for parseDate"}]}}
-← {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_7f3a","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I'll read "}}}}
-← {"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}
-```
-
-The arrow `→` means editor-to-agent; `←` means agent-to-editor. The middle line has no `id`, so it's a notification. The last line carries `id` 3, answering the request on the first line.
-
-</details>
-
-Stdio is the standard transport today. An [HTTP transport](https://agentclientprotocol.com/protocol/v1/transports) for remote agents is being specified.
-
-## Setting up a session
-
-The agent process is running. Before any real work, both sides agree on the basics. This happens in three steps.
-
-<p align="center"><img src="diagrams/03-lifecycle.png" width="560" alt="Five numbered steps. 1 Launch: the editor starts the agent as a child process. 2 initialize: agree on a version, swap capabilities. 3 authenticate: only if the agent lists auth methods. 4 session/new: open a chat in the project folder. 5 session/prompt: one per message, each one is a turn."></p>
-
-### Step 1: `initialize` — the capability handshake
-
-Both sides declare their protocol version and their **capabilities**: what they can do and what they accept.
-
-The editor might say: *"I can read and write files for you (`fs`), and I can run commands in my terminal (`terminal`)."* The agent might reply: *"I accept images in prompts, and I can reload old conversations (`loadSession`)."*
-
-Any capability that isn't listed is off the table. This makes the protocol safely extensible — old editors and old agents ignore features they don't know about, and nothing breaks.
-
-### Step 2: `authenticate` — sign-in (usually skipped)
-
-This runs only if the agent needs it. Most agents reuse credentials from their own CLI, so the step is typically a no-op.
-
-### Step 3: `session/new` — opening a conversation
-
-The editor sends two things:
-
-- **`cwd`** — the project folder (`~/code/my-app` in our example).
-- **`mcpServers`** — which MCP tool servers the agent should connect to.
-
-The agent replies with a **`sessionId`**. Every message in this conversation carries that ID. A single agent process can hold multiple sessions — that's how your editor shows several threads without launching extra processes.
-
-<details>
-<summary><strong>Under the hood — initialize and session/new</strong></summary>
-
-```json
-→ {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,
-     "clientCapabilities":{"fs":{"readTextFile":true,"writeTextFile":true},"terminal":true},
-     "clientInfo":{"name":"my-editor","version":"1.0.0"}}}
-← {"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,
-     "agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"embeddedContext":true}},
-     "agentInfo":{"name":"kiro-cli","version":"1.0.0"},"authMethods":[]}}
-→ {"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/home/me/code/my-app","mcpServers":[]}}
-← {"jsonrpc":"2.0","id":1,"result":{"sessionId":"sess_7f3a"}}
-```
-
-Each message is one line on the wire. They're wrapped here to fit the page.
-
-</details>
-
-## A turn: watching the agent work
-
-The session is open. You send your message. What follows is a **turn** — it starts with your prompt and ends when the agent says it's done.
-
-Here's the full sequence for "Add a test for `parseDate`":
-
-<p align="center"><img src="diagrams/04-turn-in-editor.png" width="560" alt="A sequence diagram between Editor and Agent showing the full turn: prompt, plan, file read, proposed edit, permission request, file write, terminal command, streaming reply, and stop reason."></p>
-
-Walk through it step by step:
-
-1. **The prompt.** `session/prompt` carries your text. Because `src/date.ts` is open, the editor attaches it automatically.
-
-2. **The plan.** The agent sends back a checklist of steps. The editor renders it in the sidebar and ticks items off as they complete.
-
-3. **Reading through the editor.** The agent needs `date.ts`. Because the editor advertised `fs`, the agent asks the *editor* for the file — not the disk. This means the agent sees your unsaved edits: the buffer, not the last save.
-
-4. **A proposed edit.** The agent sends a tool call with kind `edit`, carrying a **diff** that creates `date.test.ts`. The editor renders it in a diff view so you can review before anything is written.
-
-5. **Permission.** Before writing, the agent sends `session/request_permission`. The editor shows "Allow once" and "Reject." Your choice goes back to the agent.
-
-6. **Writing and running.** With permission granted, the editor writes the file. Then the agent asks the editor to run `npm test` in its terminal — you watch the output in real time.
-
-7. **The streaming reply.** The agent's explanation arrives as small **chunks**, so text appears progressively.
-
-8. **The end.** The final response to `session/prompt` carries only a **stop reason** — no content. Everything you saw during the turn arrived earlier as `session/update` notifications. The editor must collect and display those updates as they arrive.
-
-### Seeing the messages live
-
-The lab has an **Inspect ACP** button that opens a message log. Here's what it looks like after a turn — every message between the app and the agent, in order:
-
-<p align="center"><img src="../03-hands-on/images/sim-acp.png" width="560" alt="The ACP message log inspector in the lab. It shows the full message sequence: → initialize #1, ← response #1, → session/new #2, ← response #2, → session/prompt #7, ← session/update · agent_message_chunk, ← response #7, → session/prompt #8, ← session/update · tool_call, ← session/update · tool_call_update, ← session/update · tool_call, ← session/update · tool_call_update, ← session/update · agent_message_chunk (5 times), ← response #8. A 'Tool details' expander is at the bottom."></p>
-
-Read it top to bottom: `initialize`, `session/new`, then two prompt turns. The second turn shows the pattern from our sequence diagram: the agent sends `tool_call` and `tool_call_update` notifications (reading and writing files), then streams `agent_message_chunk` notifications (the reply text), and finally the response closes the turn. This is the protocol in action — no abstraction, just the real messages.
-
-### Update types
-
-Every progress report is a `session/update` notification. The `sessionUpdate` field tells the editor what it's looking at:
-
-| `sessionUpdate` | What the editor shows |
-| --- | --- |
-| `agent_message_chunk` | The agent's reply, streaming in piece by piece |
-| `agent_thought_chunk` | The agent's reasoning (usually collapsed) |
-| `plan` | A checklist of steps with current status |
-| `tool_call` / `tool_call_update` | A step with its status, output, diff, or terminal view |
-| `available_commands_update` | Slash commands the agent offers, like `/review` |
-| `current_mode_update` | The agent's current mode, like "ask" or "code" |
-
-### How a turn ends
-
-| Stop reason | What happened |
-| --- | --- |
-| `end_turn` | The agent finished normally |
-| `max_tokens` | The model hit its output limit |
-| `max_turn_requests` | Too many model calls in one turn |
-| `refusal` | The agent declined to continue |
-| `cancelled` | You pressed Stop |
-
-Pressing **Stop** sends a `session/cancel` notification. The editor also answers any pending permission prompt with `cancelled`. The agent wraps up and ends the turn cleanly.
-
-<details>
-<summary><strong>Under the hood — a file read, an edit, and a permission request</strong></summary>
-
-```json
-← {"jsonrpc":"2.0","id":7,"method":"fs/read_text_file","params":{"sessionId":"sess_7f3a","path":"/home/me/code/my-app/src/date.ts"}}
-→ {"jsonrpc":"2.0","id":7,"result":{"content":"export function parseDate(s: string) { … }"}}
-← {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_7f3a","update":{
-     "sessionUpdate":"tool_call","toolCallId":"call_2","title":"Create src/date.test.ts","kind":"edit","status":"pending",
-     "content":[{"type":"diff","path":"/home/me/code/my-app/src/date.test.ts","oldText":null,"newText":"test('parses ISO dates', …)"}]}}}
-← {"jsonrpc":"2.0","id":8,"method":"session/request_permission","params":{"sessionId":"sess_7f3a",
-     "toolCall":{"toolCallId":"call_2"},
-     "options":[{"optionId":"allow","name":"Allow once","kind":"allow_once"},
-                {"optionId":"reject","name":"Reject","kind":"reject_once"}]}}
-→ {"jsonrpc":"2.0","id":8,"result":{"outcome":{"outcome":"selected","optionId":"allow"}}}
-```
-
-`oldText` is `null` because the file is new. Other options include `allow_always` and `reject_always`. All paths in ACP are absolute.
-
-</details>
-
-## Who's really in control?
-
-The turn above showed three moments where the editor — not the agent — was in charge:
-
-- **Permissions.** The agent asked; the editor decided how to present the prompt and relayed your answer.
-- **Files.** Because the editor offered `fs`, it mediated every read and write, giving you visibility into everything the agent touches.
-- **Terminals.** Because the editor offered `terminal`, `npm test` ran in a terminal you could watch.
-
-There's a caveat. The agent runs with your user account. It *can* read files and run commands on its own, bypassing the editor entirely. The protocol makes it *easy* to go through the editor, but it doesn't *enforce* it. So use agents you trust, and keep sensitive files out of folders they work in.
-
-## Modes, commands, and extensions
-
-A few more features appear in everyday use:
-
-**Modes.** Agents can offer operating modes — "ask" for questions, "code" for implementation. The editor shows a selector and switches with `session/set_mode`.
-
-**Slash commands.** Agents can register commands like `/review` or `/explain`. The editor auto-completes them as you type.
-
-**Rich content.** Prompts can include text, images, audio, and file attachments. What the agent accepts is declared during `initialize`.
-
-**Extensions.** Either side can introduce custom messages. Their names start with an underscore, and extra fields go under `_meta`. Kiro CLI, for instance, sends 27 proprietary messages like `_kiro/mcp/status`. Editors that don't recognize them simply ignore them — the protocol keeps working.
-
-**Resuming conversations.** To reopen an old chat with the same agent, the editor sends `session/load`. The agent (if it supports `loadSession`) replays the conversation as updates, and the editor reconstructs the UI.
-
-The [full method list](https://agentclientprotocol.com/protocol/v1/overview) covers more optional features. Each one is gated by a capability declaration, so nothing breaks if one side doesn't support it.
-
-That's Part II. You now know every message in the protocol's core flow — and you've seen them in the inspector. The next part shows you how the lab is wired together and how to build your own client.
-
----
-
-# Part III — Build With It
-
-*For engineers who want to run the protocol, build a client, or integrate an agent.*
-
-## How the lab works
-
-The screenshots you saw in Part I come from the [Part 3 lab](../03-hands-on/README.md). Here's how it's wired:
-
-<p align="center"><img src="../03-hands-on/diagrams/01-lab.png" width="560" alt="Architecture diagram. A Browser (index.html) talks over the web to a Relay (bridge.py). The relay starts one agent per chat via ACP over a pipe. Four agents are shown: Simulator (agent.py, no account), Claude Code (claude-agent-acp), Codex (codex-acp), and Kiro CLI (kiro-cli acp). All four agents read and write the same Trip folder (lab/trip) containing saved-places.csv and dhaka-plan.docx. Caption: Every chat gets its own agent and session. All of them share the folder."></p>
-
-The browser is the ACP client. It doesn't talk to agents directly — a Python relay (`bridge.py`) sits in between, translating WebSocket messages into the stdio pipe each agent expects. When you pick "Claude Code" from the dropdown, the relay spawns `claude-agent-acp` as a child process, sends `initialize` and `session/new`, and forwards your prompts as `session/prompt`. Every `session/update` from the agent flows back to the browser in real time.
-
-The trip folder (`lab/trip`) is the `cwd` for every session. When Claude Code writes `dhaka-plan.docx`, Codex can read it in the next session. That's the ACP design: the files carry over, the chat doesn't.
-
-## Try it yourself
-
-Pick the path that fits where you are right now.
-
-### Option A: the browser lab (no install)
-
-The [Part 3 lab](../03-hands-on/README.md) runs in your browser with a built-in simulator agent — no AI account, no editor, no install needed. You'll see ACP sessions open, tool calls fire, and permission prompts appear, all from a web page. It even works on a phone.
-
-The lab also supports swapping in real agents (Claude Code, Codex, Kiro CLI) and [continuing the session from your phone](../04-screens/README.md).
-
-### Option B: a 43-line Python client
-
-[`mini_client.py`](mini_client.py) is a minimal ACP client in pure Python — no dependencies beyond the standard library. It launches an agent, negotiates capabilities, opens a session, sends one prompt, auto-approves permissions, and prints every message in both directions.
-
-Try it with the simulator (no AI account needed):
-
-```sh
-cd llms/agent-client-protocol/03-hands-on/lab
-mkdir -p trip && cp data/saved-places.csv trip/ && cd trip
-python3 ../../../acp-explained/mini_client.py "Plan the weekend" -- python3 ../agent.py --ask
-```
-
-You'll see the handshake, session setup, tool calls, a permission request, the reply streaming in chunks, and `stop reason: end_turn`.
-
-Swap in a real agent by changing the command after `--`:
-
-```sh
-python3 mini_client.py "Describe README.md in one sentence" -- kiro-cli acp
-python3 mini_client.py "Describe README.md in one sentence" -- gemini --acp
-```
-
-### Option C: set up your editor
-
-If you have [Zed](https://zed.dev/) or a [JetBrains IDE](https://www.jetbrains.com/), you can install agents from the [ACP Registry](https://agentclientprotocol.com/get-started/registry) in a few clicks.
-
-**Zed.** Open the Agent Panel, pick an agent from the registry, start a thread. To add one manually:
+**Requests** carry an `id` and expect a response:
 
 ```json
 {
-  "agent_servers": {
-    "Kiro CLI": {
-      "type": "custom",
-      "command": "kiro-cli",
-      "args": ["acp"]
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "session/new",
+  "params": { "cwd": "/my/project", "mcpServers": [] }
+}
+```
+
+**Notifications** have no `id` and expect nothing back:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "session/update",
+  "params": {
+    "sessionId": "sess_abc",
+    "update": {
+      "sessionUpdate": "agent_message_chunk",
+      "content": { "type": "text", "text": "Here's the plan..." }
     }
   }
 }
 ```
 
-**JetBrains.** Open the AI Chat tool window, expand the mode selector, choose **Install From ACP Registry**. Custom agents go in `~/.jetbrains/acp.json` using the same `agent_servers` shape.
+The rule is simple: if a message has an `id`, the other side must reply. If it doesn't, it's fire-and-forget. The entire ACP protocol — 28 methods — runs on this two-message foundation.
 
-Both configurations boil down to one thing: **the shell command that starts the agent**. Everything after that is ACP.
+---
 
-## Reading the client code
+## 3. Connect — Handshake and Authentication
 
-Here's what `mini_client.py` does in 43 lines — essentially the entire protocol:
+Before any work happens, the editor and agent agree on what they can do. This is the **initialize** handshake — ACP's equivalent of TCP's three-way handshake.
 
-```python
-# 1. Launch the agent as a child process (stdio transport)
-agent = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+<p align="center"><img src="diagrams/03-lifecycle.png" width="560" alt="Five steps from launch to first prompt: Launch, initialize, authenticate, session/new, session/prompt."></p>
 
-# 2. Handshake: agree on capabilities
-call("initialize", {"protocolVersion": 1, "clientCapabilities": {},
-                    "clientInfo": {"name": "mini-client", "version": "0.1"}})
+### The handshake
 
-# 3. Open a session in the current folder
-session = call("session/new", {"cwd": os.getcwd(), "mcpServers": []})["sessionId"]
+**The editor sends `initialize`** with its protocol version and capabilities:
 
-# 4. Send one prompt, handle updates and permission requests until the turn ends
-result = call("session/prompt", {"sessionId": session,
-              "prompt": [{"type": "text", "text": prompt}]})
+```json
+{
+  "jsonrpc": "2.0", "id": 0,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": 1,
+    "clientCapabilities": {
+      "fs": { "readTextFile": true, "writeTextFile": true },
+      "terminal": true
+    },
+    "clientInfo": { "name": "my-editor", "version": "1.0" }
+  }
+}
 ```
 
-The `call` function sends a request, then loops over the agent's stdout. It prints every line, responds to `session/request_permission` by picking the first option, and returns when it sees the response matching its request `id`. That's the full protocol loop.
+This says: *"I speak protocol version 1. I can let you read and write files, and run terminal commands."*
 
-## Official SDKs
+**The agent responds** with its own capabilities:
 
-For anything beyond experimentation, use an SDK — it handles the message loop, reconnection, and type safety:
+```json
+{
+  "jsonrpc": "2.0", "id": 0,
+  "result": {
+    "protocolVersion": 1,
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": { "image": true },
+      "sessionCapabilities": { "list": true, "resume": true, "close": true }
+    },
+    "agentInfo": { "name": "claude-code", "version": "1.0" },
+    "authMethods": []
+  }
+}
+```
 
-| Language | Package |
-| --- | --- |
-| TypeScript | [`@agentclientprotocol/sdk`](https://agentclientprotocol.com/libraries/typescript) |
-| Python | [`agent-client-protocol`](https://agentclientprotocol.com/libraries/python) |
-| Rust | [`agent-client-protocol`](https://agentclientprotocol.com/libraries/rust) |
-| Kotlin / Java | [Kotlin](https://agentclientprotocol.com/libraries/kotlin) and [Java](https://agentclientprotocol.com/libraries/java) libraries |
+This says: *"I also speak version 1. I can handle images in prompts, load saved sessions, and list/resume/close them. No authentication required."*
 
-## Quick reference
+After this exchange, both sides know exactly what the other supports — which file operations are available, whether the terminal works, and what content types the agent accepts.
 
-| Message | Sent by | Kind | Purpose |
-| --- | --- | --- | --- |
-| `initialize` | Editor | Request | Agree on version and capabilities |
-| `authenticate` | Editor | Request | Sign in (if the agent requires it) |
-| `session/new` | Editor | Request | Open a conversation in a project folder |
-| `session/load` | Editor | Request | Resume an old conversation (if supported) |
-| `session/prompt` | Editor | Request | Send a message, starting a turn |
-| `session/cancel` | Editor | Notification | Abort the current turn |
-| `session/set_mode` | Editor | Request | Switch the agent's operating mode |
-| `session/update` | Agent | Notification | Stream plans, steps, and reply chunks |
-| `session/request_permission` | Agent | Request | Ask the user before a risky action |
-| `fs/read_text_file`, `fs/write_text_file` | Agent | Request | Read or write through the editor's buffers |
-| `terminal/create` and friends | Agent | Request | Run commands in the editor's terminal |
+### Authentication
 
----
+If the agent returns `authMethods` in its initialize response, the editor must authenticate before continuing. The agent might require an API key, an OAuth token, or a terminal-based login. The editor calls `authenticate` with the credentials.
 
-## Go further
+The protocol also supports ongoing auth management:
+- **`auth/status`** — check whether the agent is still authenticated
+- **`auth/status_update`** — the agent notifies the editor when auth state changes (e.g., token expired)
+- **`logout`** — end the authenticated session
 
-The [Agent Client Protocol series](../README.md) tells the same story through Maya's weekend trip in Dhaka. Each part goes deeper into one aspect of what you've read here.
-
-| Part | What it covers |
-| --- | --- |
-| **1. [Switch the agent](../01-bridge/README.md)** | How one app can switch between agents |
-| **2. [What happens when you switch](../02-protocol/README.md)** | The messages the app and agent exchange |
-| **3. [Lab: one app, three agents](../03-hands-on/README.md)** | A hands-on lab with real and simulated agents |
-| **4. [Switch the screen](../04-screens/README.md)** | Start on your laptop, continue from your phone |
-| **5. [How it's built](../05-design/README.md)** | The design behind the lab |
+Authentication is optional — many local agents work without it. But for cloud-hosted or commercial agents, it's how the agent verifies who's calling.
 
 ---
 
-*Sources: [ACP introduction](https://agentclientprotocol.com/get-started/introduction) · [Protocol overview](https://agentclientprotocol.com/protocol/v1/overview) · [Transports](https://agentclientprotocol.com/protocol/v1/transports) · [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) · [Session setup](https://agentclientprotocol.com/protocol/v1/session-setup) · [Prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) · [Tool calls](https://agentclientprotocol.com/protocol/v1/tool-calls) · [File system](https://agentclientprotocol.com/protocol/v1/file-system) · [Terminals](https://agentclientprotocol.com/protocol/v1/terminals) · [Session modes](https://agentclientprotocol.com/protocol/v1/session-modes) · [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility) · [Clients](https://agentclientprotocol.com/get-started/clients) · [Agents](https://agentclientprotocol.com/get-started/agents) · [Zed external agents](https://zed.dev/docs/ai/external-agents) · [JetBrains ACP](https://www.jetbrains.com/help/ai-assistant/acp.html)*
+## 4. Sessions — Conversations with Context
+
+With the connection established, the editor opens a **session** — a conversation tied to a specific project folder.
+
+<p align="center"><img src="../02-protocol/diagrams/02-setup.png" width="560" alt="Three steps every agent follows: initialize, session/new, session/prompt. Steps 1 and 2 happen once. Step 3 repeats for every question."></p>
+
+### Opening a session
+
+```json
+{
+  "jsonrpc": "2.0", "id": 1,
+  "method": "session/new",
+  "params": {
+    "cwd": "/home/user/my-project",
+    "mcpServers": [
+      {
+        "name": "filesystem",
+        "command": "/usr/bin/mcp-fs",
+        "args": ["--stdio"],
+        "env": []
+      }
+    ]
+  }
+}
+```
+
+The two required fields:
+- **`cwd`** — the project's root directory. The agent uses this as its working directory for all file operations and commands.
+- **`mcpServers`** — external tool servers the agent should connect to via [MCP (Model Context Protocol)](https://modelcontextprotocol.io). Pass an empty array if none are needed.
+
+The agent responds with a **session ID** — the handle for every subsequent message in this conversation:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "result": { "sessionId": "sess_abc123" } }
+```
+
+### Session lifecycle
+
+Sessions aren't just created and abandoned. The protocol defines a full lifecycle:
+
+| Method | What it does |
+|---|---|
+| `session/new` | Start a fresh conversation (always available) |
+| `session/load` | Restore a saved session, replaying its full history as `session/update` notifications |
+| `session/resume` | Reconnect to a session without replaying history |
+| `session/list` | List all available sessions |
+| `session/close` | End a session but keep it restorable |
+| `session/delete` | Permanently remove a session |
+| `session/set_title` | Give a session a human-readable name |
+
+Each method beyond `session/new` requires the agent to advertise the matching capability during initialization. This is the capability negotiation from Section 3 at work — the editor only calls what the agent said it supports.
+
+---
+
+## 5. Turns — Prompt, Stream, Respond
+
+A **turn** is one cycle: the user asks a question, the agent works on it, and the agent finishes. This is the heartbeat of ACP.
+
+<p align="center"><img src="../02-protocol/diagrams/03-turn.png" width="560" alt="Sequence diagram of one turn: session/prompt from app to agent, then tool_call, tool_call_update, agent_message_chunk notifications flowing back, ending with the response carrying stopReason: end_turn."></p>
+
+### Sending a prompt
+
+The editor sends `session/prompt` with the user's message:
+
+```json
+{
+  "jsonrpc": "2.0", "id": 2,
+  "method": "session/prompt",
+  "params": {
+    "sessionId": "sess_abc123",
+    "prompt": [{ "type": "text", "text": "Add a test for the login function" }]
+  }
+}
+```
+
+This is a request (it has `id: 2`). The response won't come until the agent finishes the entire turn — which could take seconds or minutes. Everything in between arrives as notifications.
+
+### Streaming updates
+
+The agent streams progress as `session/update` notifications. Each carries a `sessionUpdate` discriminator that tells the editor what kind of update it is:
+
+**Tool calls** — the agent is doing something:
+
+```json
+{
+  "jsonrpc": "2.0", "method": "session/update",
+  "params": {
+    "sessionId": "sess_abc123",
+    "update": {
+      "sessionUpdate": "tool_call",
+      "toolCallId": "call_001",
+      "title": "Reading auth.py",
+      "kind": "read",
+      "status": "pending"
+    }
+  }
+}
+```
+
+Tool kinds include `read`, `edit`, `delete`, `execute`, `search`, `fetch`, and `think`. The editor uses these to pick icons and display treatment.
+
+**Tool call updates** — progress on a running tool:
+
+```json
+{
+  "sessionUpdate": "tool_call_update",
+  "toolCallId": "call_001",
+  "status": "completed",
+  "content": [{
+    "type": "content",
+    "content": { "type": "text", "text": "def login(user, pw): ..." }
+  }]
+}
+```
+
+Tool status flows: `pending` → `in_progress` → `completed` (or `failed`).
+
+**Message chunks** — the agent's response, streaming word by word:
+
+```json
+{
+  "sessionUpdate": "agent_message_chunk",
+  "messageId": "msg_001",
+  "content": { "type": "text", "text": "I'll add a test for the login function..." }
+}
+```
+
+### Permission requests
+
+Before a risky action — writing a file, running a command — the agent can ask for approval:
+
+```json
+{
+  "jsonrpc": "2.0", "id": 5,
+  "method": "session/request_permission",
+  "params": {
+    "sessionId": "sess_abc123",
+    "toolCall": { "toolCallId": "call_002" },
+    "options": [
+      { "optionId": "allow", "name": "Allow once", "kind": "allow_once" },
+      { "optionId": "always", "name": "Always allow", "kind": "allow_always" },
+      { "optionId": "reject", "name": "Reject", "kind": "reject_once" }
+    ]
+  }
+}
+```
+
+This is a request (it has an `id`), so the editor must respond. The editor shows the options to the user, who decides. The agent remembers "always" decisions for the rest of the session.
+
+### The turn ends
+
+When the agent finishes, it responds to the original `session/prompt` request:
+
+```json
+{ "jsonrpc": "2.0", "id": 2, "result": { "stopReason": "end_turn" } }
+```
+
+| Stop reason | Meaning |
+|---|---|
+| `end_turn` | The agent finished normally |
+| `cancelled` | The user cancelled the turn |
+| `max_tokens` | Hit the context window limit |
+| `max_turn_requests` | Too many model calls in one turn |
+| `refusal` | The agent declined to continue |
+
+After the response, the session stays open. The editor can send another `session/prompt` to continue the conversation.
+
+---
+
+## 6. Capabilities — What Agents Can Do
+
+During a turn, the agent doesn't just think and talk — it **acts**. ACP defines capability layers that let the agent interact with the user's environment, all mediated by the editor.
+
+<p align="center"><img src="diagrams/02-where-acp-sits.png" width="560" alt="Architecture diagram: Editor on the left, connected via ACP to the Agent in the middle, which connects to the LLM and MCP tool servers on the right."></p>
+
+### Filesystem
+
+The agent reads and writes files **through the editor**, not directly. This lets the editor show diffs, track changes, and enforce policies.
+
+```json
+{"method": "fs/read_text_file",
+ "params": {"sessionId": "sess_abc", "path": "/home/user/project/auth.py"}}
+```
+
+The editor returns the file contents. For writes, the agent sends the new text and the editor can show a diff before applying it. Both methods require the editor to have advertised the matching capability (`fs.readTextFile`, `fs.writeTextFile`) during initialization.
+
+### Terminals
+
+The agent runs commands through the editor's terminal system:
+
+```json
+{"method": "terminal/create",
+ "params": {"sessionId": "sess_abc", "command": "npm", "args": ["test"],
+            "cwd": "/home/user/project"}}
+```
+
+The editor starts the command and returns a `terminalId`. The agent can then:
+- **`terminal/output`** — read the output so far
+- **`terminal/wait_for_exit`** — block until the command finishes
+- **`terminal/kill`** — terminate the command
+- **`terminal/release`** — free the terminal's resources
+
+The editor runs the command itself and applies its own security policies — the agent's permission request does not bypass them.
+
+### MCP — External tools
+
+[MCP (Model Context Protocol)](https://modelcontextprotocol.io) connects agents to external data sources and tools — databases, APIs, documentation servers. The editor passes MCP server configurations when creating a session (`mcpServers` in `session/new`), and the agent connects to them.
+
+ACP handles the **editor ↔ agent** channel. MCP handles the **agent ↔ tools** channel. Together they give the agent access to both your local environment and external services.
+
+### Plans and modes
+
+Agents can share their **execution plan** before acting:
+
+```json
+{
+  "sessionUpdate": "plan",
+  "entries": [
+    { "content": "Read the existing test file", "priority": "high", "status": "pending" },
+    { "content": "Write new test cases", "priority": "high", "status": "pending" },
+    { "content": "Run the test suite", "priority": "medium", "status": "pending" }
+  ]
+}
+```
+
+The editor shows this plan to the user. As the agent works, it sends `plan_update` notifications to mark entries as in-progress or completed.
+
+Sessions can also switch **modes** via `session/set_mode` — for example, between a planning mode (think but don't act) and an auto-approve mode (act without asking). The available modes and their effects are agent-specific.
+
+---
+
+## 7. Remote Agents
+
+Everything so far assumes the agent runs as a local child process over stdio. But ACP is designed for **remote agents** too.
+
+A remote agent runs in the cloud or on separate infrastructure. Instead of stdin/stdout, it communicates over **HTTP** or **WebSocket** — the same JSON-RPC messages, different transport.
+
+| | Local agent | Remote agent |
+|---|---|---|
+| **Transport** | stdin/stdout | HTTP or WebSocket |
+| **Process** | Editor's child process | Separate server |
+| **Latency** | Microseconds | Network-dependent |
+| **Protocol messages** | Identical | Identical |
+| **Capability negotiation** | Same | Same |
+
+The protocol layer is identical — `initialize`, `session/new`, `session/prompt`, `session/update` — only the bytes travel differently. An editor that supports both transports can switch between a local agent and a cloud-hosted agent with no changes to its protocol handling.
+
+Remote transport is still being finalized in the ACP specification. The local stdio transport is fully specified and widely implemented today. As remote support matures, the same protocol you've learned in this guide will work across the network.
+
+---
+
+## 8. See It in Action — A Multi-Agent Chat App
+
+You now know the full protocol stack — transport, handshake, sessions, turns, capabilities, and remote transport. Let's see what it enables: a **chat application** where you pick which agent answers your question and switch between them freely.
+
+### One app, three agents
+
+Imagine a chat interface with an agent dropdown. You select Claude Code, Codex, or Kiro CLI, type your question, and the app routes it through ACP to the selected agent.
+
+<p align="center"><img src="../01-bridge/diagrams/03-trip-planner.png" width="560" alt="A trip planner chat app with an agent dropdown showing Claude Code, Codex, and Kiro CLI."></p>
+
+Each agent runs as a separate process. Each gets its own ACP session. All sessions point to the same project folder. The app is just a client that speaks the protocol you've been reading about.
+
+### Same question, different agents
+
+Here's what happens when three agents answer the same question. Each reads the project files, makes a plan, and responds — but they use different tools and strategies.
+
+**Claude Code** — 8 tool calls:
+
+<p align="center"><img src="../03-hands-on/images/claude.png" width="560" alt="Claude Code responding to a prompt, showing 8 tool calls including file reads and writes."></p>
+
+**Codex** — 8 tool calls:
+
+<p align="center"><img src="../03-hands-on/images/codex.png" width="560" alt="Codex responding to the same prompt with 8 tool calls."></p>
+
+**Kiro CLI** — 4 tool calls:
+
+<p align="center"><img src="../03-hands-on/images/kiro.png" width="560" alt="Kiro CLI responding with a more concise 4 tool calls."></p>
+
+Same protocol, same project folder, different results. That's the power of ACP — agents are interchangeable. You pick the one that works best for the task.
+
+### Switching agents
+
+When you switch agents, the app starts a new ACP session pointing to the same project folder. **Files carry over** (they're on disk), but **chat history doesn't** (each agent has its own session). The new agent can read the files the previous one wrote, but it starts a fresh conversation.
+
+<p align="center"><img src="diagrams/05-switch.png" width="560" alt="Switching agents: a shared project folder in the middle, with separate ACP sessions on each side."></p>
+
+### Under the hood — the message log
+
+Every ACP message is inspectable. Here's the raw protocol exchange — `initialize`, `session/new`, `session/prompt`, and all the `session/update` notifications streaming back:
+
+<p align="center"><img src="../03-hands-on/images/sim-acp.png" width="560" alt="ACP message inspector showing the raw JSON-RPC messages between editor and agent."></p>
+
+Each line is one of the JSON-RPC messages from Sections 2–5. The protocol is transparent — there's nothing hidden between the editor and the agent.
+
+---
+
+## 9. From Protocol to Code — Pseudo-Code
+
+You've seen the protocol layers (Sections 2–6) and a working app (Section 8). Now let's translate the protocol into code — first as pseudo-code, then as real Python in the next section.
+
+<p align="center"><img src="diagrams/04-turn-in-editor.png" width="560" alt="A complete turn in an editor: the prompt goes in, tool calls and message chunks stream back, the response closes the turn."></p>
+
+### Launch and initialize
+
+```
+agent = start_child_process("claude-code", "--stdio")
+
+send(agent, {
+  id: 0, method: "initialize",
+  params: {
+    protocolVersion: 1,
+    clientCapabilities: { fs: { readTextFile: true }, terminal: true },
+    clientInfo: { name: "my-client", version: "0.1" }
+  }
+})
+
+response = receive(agent)
+// response.result.agentCapabilities — what the agent supports
+// response.result.authMethods — empty means no auth needed
+```
+
+### Authenticate (if required)
+
+```
+if response.result.authMethods is not empty:
+    send(agent, { id: 1, method: "authenticate", params: { ... } })
+    auth_result = receive(agent)
+```
+
+### Open a session
+
+```
+send(agent, {
+  id: 2, method: "session/new",
+  params: { cwd: "/home/user/project", mcpServers: [] }
+})
+
+sessionId = receive(agent).result.sessionId
+```
+
+### Send a prompt and handle updates
+
+```
+send(agent, {
+  id: 3, method: "session/prompt",
+  params: {
+    sessionId: sessionId,
+    prompt: [{ type: "text", text: "Add a test for the login function" }]
+  }
+})
+
+loop:
+    message = receive(agent)
+
+    if message has no id:                              // notification
+        update = message.params.update
+        switch update.sessionUpdate:
+            "agent_message_chunk" → print(update.content.text)
+            "tool_call"          → print("🔧", update.title, update.kind)
+            "tool_call_update"   → print("  ", update.status)
+
+    if message.method == "session/request_permission": // agent asks permission
+        show options to user, get their choice
+        send(agent, {
+          id: message.id,
+          result: { outcome: { outcome: "selected", optionId: chosen } }
+        })
+
+    if message.id == 3 and message has no method:      // the response
+        print("Done:", message.result.stopReason)
+        break
+```
+
+### Switch agents
+
+```
+agent2 = start_child_process("codex", "--stdio")
+send(agent2, { id: 0, method: "initialize", ... })
+receive(agent2)
+send(agent2, { id: 1, method: "session/new", params: { cwd: "/home/user/project", ... } })
+session2 = receive(agent2).result.sessionId
+// Same project folder, different agent — files are shared, history is not
+```
+
+---
+
+## 10. From Pseudo-Code to Python — `mini_client.py`
+
+Here's the pseudo-code from Section 9 as a **runnable 43-line Python script**. Standard library only — no dependencies.
+
+<p align="center"><img src="../03-hands-on/images/sim-swap.png" width="560" alt="A chat application running with an agent, showing a conversation with tool calls and responses."></p>
+
+```python
+"""A tiny ACP client: start an agent, open a session, send one prompt.
+
+Usage:  python3 mini_client.py "your prompt" -- <agent command>
+e.g.    python3 mini_client.py "Summarise README.md" -- kiro-cli acp
+"""
+import json, os, subprocess, sys
+
+prompt, cmd = sys.argv[1], sys.argv[sys.argv.index("--") + 1:]
+agent = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, text=True, bufsize=1)
+next_id = 0
+
+
+def send(msg):
+    print("→", json.dumps(msg)[:160])
+    agent.stdin.write(json.dumps(msg) + "\n")
+
+
+def call(method, params):
+    """Send a request and handle everything until the agent replies."""
+    global next_id
+    next_id += 1
+    send({"jsonrpc": "2.0", "id": next_id, "method": method, "params": params})
+    for line in agent.stdout:
+        msg = json.loads(line)
+        print("←", line.strip()[:160])
+        if msg.get("id") == next_id and "method" not in msg:
+            return msg.get("result", msg.get("error"))
+        if msg.get("method") == "session/request_permission":
+            option = msg["params"]["options"][0]["optionId"]
+            send({"jsonrpc": "2.0", "id": msg["id"],
+                  "result": {"outcome": {"outcome": "selected",
+                                         "optionId": option}}})
+        elif "id" in msg and "method" in msg:
+            send({"jsonrpc": "2.0", "id": msg["id"],
+                  "error": {"code": -32601, "message": "Method not found"}})
+
+
+call("initialize", {"protocolVersion": 1, "clientCapabilities": {},
+                    "clientInfo": {"name": "mini-client", "version": "0.1"}})
+session = call("session/new",
+               {"cwd": os.getcwd(), "mcpServers": []})["sessionId"]
+result  = call("session/prompt",
+               {"sessionId": session,
+                "prompt": [{"type": "text", "text": prompt}]})
+print("stop reason:", result.get("stopReason"))
+agent.stdin.close()
+agent.wait(timeout=5)
+```
+
+### How it maps to the protocol
+
+| Line | Protocol step | Section |
+|---|---|---|
+| `subprocess.Popen(cmd, stdin=PIPE, stdout=PIPE)` | Transport — launch agent over stdio | §2 |
+| `call("initialize", ...)` | Handshake — swap capabilities | §3 |
+| `call("session/new", ...)` | Session — open a conversation | §4 |
+| `call("session/prompt", ...)` | Turn — send prompt, stream updates | §5 |
+| `session/request_permission` handling | Permission — approve risky actions | §5 |
+| `agent.stdin.close()` | Disconnect — close the pipe | §2 |
+
+The `call` function is the protocol loop from Section 9: send a request, process every notification and permission request that arrives, and return when the matching response comes back. In 43 lines, you have a working ACP client.
+
+---
+
+## 11. The Full Picture
+
+You now understand the core protocol — transport, handshake, sessions, turns, and capabilities. Real-world agents use several additional features that build on these same layers.
+
+<p align="center"><img src="../04-screens/images/phone-swap.png" width="300" alt="The chat app running on a phone, showing the same ACP-powered conversation on a mobile screen."></p>
+
+### Elicitations (extends §5 — Turns)
+
+Permission requests are yes/no. **Elicitations** let the agent ask structured questions — forms with text fields, dropdowns, or URLs. The agent sends `elicitation/create`; the editor renders the form; the user fills it in; the editor sends `elicitation/complete`. This is how an agent might ask *"Which database should I connect to?"* or *"What branch should I deploy?"*
+
+### Context compaction (extends §4 — Sessions)
+
+Long conversations fill up the context window. When this happens, the agent can **compact** the conversation — summarize older messages to free space. It sends `compaction_update` with status `in_progress`, streams the summary via `compaction_summary_chunk`, and finishes with status `completed`. The session continues seamlessly with the compacted context.
+
+### Usage and cost (extends §5 — Turns)
+
+After processing, the agent can report token usage and cost:
+
+```json
+{
+  "sessionUpdate": "usage_update",
+  "used": 4200,
+  "size": 128000,
+  "cost": { "amount": 0.003, "currency": "USD" }
+}
+```
+
+`used` is the number of tokens consumed, `size` is the total context window. Editors use this to show a progress bar and running cost.
+
+### Extensibility
+
+ACP is designed to grow without breaking existing implementations:
+
+- **`_meta` fields** — any object in the protocol can carry a `_meta` field for custom data
+- **Custom methods** — use an underscore prefix (e.g., `_myTool/analyze`) so they never collide with official methods
+- **Custom capabilities** — advertised during initialization, so both sides know what's available
+- **Conventions** — object keys use `camelCase`, discriminator values use `snake_case`, file paths must be absolute, line numbers are 1-based
+
+These rules keep the protocol predictable as it evolves. An editor that ignores fields it doesn't understand will keep working as agents add new features.
+
+---
+
+## 12. Go Further
+
+ACP is an open protocol, actively developed at [agentclientprotocol.com](https://agentclientprotocol.com). Editors like Zed are implementing it. Agents like Claude Code already speak it. The ecosystem is growing.
+
+### Try it yourself
+
+Build a multi-agent chat app that connects to real agents, inspect every ACP message, and switch between agents in real time:
+
+- [Part 3: Hands-On Lab](../03-hands-on/README.md) — run the simulator, connect agents, inspect the protocol
+- [Part 4: Every Screen](../04-screens/README.md) — run the lab from your phone
+
+### Read the full series
+
+- [The Agent Client Protocol](../README.md) — all five parts, from concept to system design
+
+### Official documentation
+
+- [Introduction](https://agentclientprotocol.com/get-started/introduction) — what ACP is and why it exists
+- [Protocol Overview](https://agentclientprotocol.com/protocol/v1/overview) — all 28 methods at a glance
+- [Initialization](https://agentclientprotocol.com/protocol/v1/initialization) — capability negotiation in detail
+- [Session Setup](https://agentclientprotocol.com/protocol/v1/session-setup) — sessions, MCP servers, and lifecycle
+- [Prompt Turn](https://agentclientprotocol.com/protocol/v1/prompt-turn) — the full turn flow with all update types
