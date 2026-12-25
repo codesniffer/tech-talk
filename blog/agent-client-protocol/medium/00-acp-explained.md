@@ -82,7 +82,7 @@ A "turn" is where ACP really shines. You ask a question, the agent works on it, 
 
 The agent doesn't just think and respond. It **acts**. It reads files, edits code, runs commands. And it tells your app everything it's doing through a stream of real-time updates:
 
-![What happens during a single turn — the agent reads, edits, executes, and streams results](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/04-turn-in-editor.png)
+![Claude Code mid-turn — thinking, reading files, requesting permission to edit, and streaming its response](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/claude-turn.png)
 
 Each update includes a `kind` field — `read`, `edit`, `execute`, `search`, or `think` — which tells your app what icon to show and how to display the action. As the tool runs, status updates flow: `pending` → `in_progress` → `completed` or `failed`.
 
