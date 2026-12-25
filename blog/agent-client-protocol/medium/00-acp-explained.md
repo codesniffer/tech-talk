@@ -72,6 +72,56 @@ The response itself streamed in word by word — each chunk a notification. When
 
 I was looking at every message flowing between my app and the agent. Nothing hidden. If something went wrong, I could see exactly where. That transparency changed how I thought about the whole system.
 
+## Putting it together: a mini client
+
+To make this concrete, here's what a simple ACP client actually looks like. This is pseudocode, but every line maps to a real protocol call:
+
+```python
+# 1. Launch the agent and handshake
+agent = spawn("claude-code", stdin=PIPE, stdout=PIPE)
+send(agent, { method: "initialize", id: 1,
+              params: { capabilities: ["files", "terminal"] } })
+response = read(agent)                      # agent sends back its capabilities
+print("Connected! Agent supports:", response.capabilities)
+
+# 2. Open a session
+send(agent, { method: "session/new", id: 2,
+              params: { cwd: "/my/project" } })
+session = read(agent)
+print("Session started:", session.id)       # e.g. "a3f8...c21d"
+
+# 3. Send a prompt and watch the agent work
+send(agent, { method: "session/prompt", id: 3,
+              params: { sessionId: session.id,
+                        message: "Add a test for the login function" } })
+
+# 4. Loop through everything the agent does
+while True:
+    msg = read(agent)
+
+    if msg.kind == "thinking":
+        print(f"[{session.id}] Agent is thinking...")
+
+    elif msg.kind == "tool_call":
+        print(f"[{session.id}] Tool: {msg.title} — {msg.status}")
+        # e.g. "Tool: Reading auth.py — completed"
+
+    elif msg.kind == "permission":
+        print(f"[{session.id}] Agent wants to: {msg.description}")
+        send(agent, { id: msg.id, result: "allow" })   # auto-approve
+
+    elif msg.kind == "message_chunk":
+        print(msg.text, end="")             # stream the response
+
+    elif msg.kind == "end_turn":
+        print(f"\n[{session.id}] Done. Reason: {msg.stop_reason}")
+        break
+```
+
+That's it. Spawn, handshake, session, prompt, loop. Every `if` branch maps to a different kind of ACP notification. The agent tells you what it's doing, your code decides how to display it.
+
+The real Python client in my guide is 43 lines — not much longer than this pseudocode.
+
 ## The moment it clicked
 
 By this point I had all three agents running — Claude Code, Codex, and Kiro CLI — each as its own child process, each with its own ACP session, all pointed at the same project folder.
