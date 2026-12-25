@@ -14,25 +14,36 @@ That protocol is called **ACP** — the Agent Client Protocol. And once I unders
 
 ## The integration problem nobody wants to solve
 
-You've probably used an AI coding agent. Maybe Claude Code inside your editor, or Codex in a terminal. These agents do impressive things — they read your files, propose edits, run tests, ask permission before doing anything risky.
+You've probably used an AI coding agent — maybe Claude Code, Codex, or GitHub Copilot. These agents do impressive things: they read your files, propose edits, run tests, and ask permission before doing anything risky.
 
-But here's what bugged me: every agent needs its own integration with every app. VS Code talks to Claude Code one way. JetBrains talks to it another way. A CLI tool does something else entirely. Multiply that by the number of agents and you get a matrix of custom integrations that grows quadratically.
+But here's the problem: **every agent needs its own integration with every app.** VS Code talks to Claude Code one way. JetBrains talks to it another way. A CLI tool does something else entirely.
 
-We solved this exact problem before. For programming languages.
+If you have 5 apps and 5 agents, that's **25 custom integrations** — and each one breaks when either side updates. This is called the N×M problem:
 
-Before the Language Server Protocol, every editor had to build custom support for every language. Ten editors times ten languages meant a hundred half-baked integrations. Then Microsoft introduced LSP: each language ships one server, each editor speaks the protocol once. The N-times-M problem became N-plus-M.
+![The N×M integration problem — every app needs a custom connector to every agent](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/01-n-by-m.png)
 
-ACP does the same thing for AI agents. Each agent implements the protocol once. Each app implements it once. Any app can run any agent.
+We solved this exact problem before — for programming languages.
+
+Before the **Language Server Protocol (LSP)**, every editor needed custom support for every language. VS Code, Vim, Emacs, JetBrains — each had to build separate integrations for Python, Go, Rust, TypeScript, and so on. Then Microsoft introduced LSP: each language ships one server, each editor speaks the protocol once. The 25-integration problem became a 5+5 problem.
+
+**ACP does the same thing for AI agents.** Each agent implements the protocol once. Each app implements it once. Any app can run any agent.
 
 ## What's actually on the wire
 
 I expected ACP to be complicated. It isn't.
 
-The app launches the agent as a child process. They talk through stdin and stdout — the same pipes that connect any two Unix programs. If you've ever piped `grep` into `sort`, you already understand the transport layer.
+Think of it like a phone call. Your app (VS Code, a terminal, your own tool — whatever) starts the agent as a **child process**. They talk through **stdin and stdout** — the same mechanism your operating system uses when you pipe commands together in a terminal. If you've ever run something like `cat file.txt | grep "hello"`, you already understand the transport layer.
 
-Every message is a single line of JSON-RPC 2.0. And there are only two kinds of messages in the entire protocol:
+Here's the picture:
 
-**Requests** have an `id` and expect a response. **Notifications** don't have an `id` and are fire-and-forget. That's it. Twenty-eight methods, all built on this two-message foundation.
+![How the app and agent communicate through stdin/stdout pipes](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/02-protocol/diagrams/01-pipe.png)
+
+Every message is a single line of **JSON-RPC 2.0** (a lightweight format for sending requests and responses as JSON). There are only two kinds of messages:
+
+- **Requests** have an `id` and expect a response back — like asking a question and waiting for the answer.
+- **Notifications** don't have an `id` and are fire-and-forget — like sending a text message you don't need a reply to.
+
+That's the entire foundation. Twenty-eight methods, all built on these two message types.
 
 Here's what a request looks like:
 
@@ -47,68 +58,83 @@ Here's what a request looks like:
 
 If you can read JSON, you can read ACP. There's nothing hidden.
 
+---
+
 ## Four steps to a conversation
 
-When an app connects to an agent, four things happen:
+When an app connects to an agent, four things happen in order:
 
-**Handshake.** The app sends `initialize` with what it offers — file access, terminal, etc. The agent responds with what it can do — load sessions, accept images, list conversations. After this exchange, both sides know exactly what the other supports. Think TCP's three-way handshake, but for AI capabilities.
+![The four-step lifecycle: initialize, authenticate, session, prompt](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/03-lifecycle.png)
 
-**Authentication.** Optional. Many local agents skip this entirely. Cloud-hosted agents might need an API key or OAuth token.
+**Step 1 — Handshake.** The app says "here's what I can do" (file access, terminal, browser). The agent replies "here's what I can do" (load old sessions, accept images, etc.). After this exchange, both sides know exactly what the other supports. It's like two people meeting and sharing business cards before getting to work.
 
-**Session.** The app opens a conversation by sending `session/new` with the project directory. The agent returns a session ID — the handle for everything that follows.
+**Step 2 — Authentication.** This is optional. Local agents running on your machine usually skip this entirely. Cloud-hosted agents might need an API key or OAuth token.
 
-**Prompt.** The app sends the user's question. And then things get interesting.
+**Step 3 — Session.** The app opens a conversation by sending `session/new` with the project folder. The agent returns a **session ID** — a unique handle for everything that follows. Think of it like a ticket number for a support conversation.
+
+**Step 4 — Prompt.** The app sends the user's question. And then things get interesting.
+
+---
 
 ## The heartbeat: what happens during a turn
 
-A "turn" is where ACP earns its keep. The user asks a question, the agent works on it, and eventually the agent finishes. But between the question and the answer, a lot happens.
+A "turn" is where ACP really shines. You ask a question, the agent works on it, and eventually it finishes. But between the question and the answer, **a lot happens** — and ACP makes all of it visible.
 
-The agent doesn't just think and respond. It **acts**. It reads files, edits code, runs commands. And it tells you everything it's doing through a stream of notifications:
+The agent doesn't just think and respond. It **acts**. It reads files, edits code, runs commands. And it tells your app everything it's doing through a stream of real-time updates:
 
-```json
-{
-  "sessionUpdate": "tool_call",
-  "title": "Reading auth.py",
-  "kind": "read",
-  "status": "pending"
-}
-```
+![What happens during a single turn — the agent reads, edits, executes, and streams results](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/04-turn-in-editor.png)
 
-That `kind` field — `read`, `edit`, `execute`, `search`, `think` — is what your app uses to pick an icon and decide how to display the action. As the tool runs, status updates flow: `pending` to `in_progress` to `completed` or `failed`.
+Each update includes a `kind` field — `read`, `edit`, `execute`, `search`, or `think` — which tells your app what icon to show and how to display the action. As the tool runs, status updates flow: `pending` → `in_progress` → `completed` or `failed`.
 
-Before anything risky — writing a file, running a shell command — the agent sends a **permission request**. The app shows "Allow once," "Always allow," or "Reject" to the user. The agent remembers "always" decisions for the rest of the session.
+Before anything risky — writing a file, running a shell command — the agent sends a **permission request**. Your app shows the user three choices: "Allow once," "Always allow," or "Reject." The agent remembers "always" decisions for the rest of the session, so you're not clicking "allow" on every file read.
 
-The agent's actual text response streams in as message chunks, word by word. When it's done, it sends back a stop reason: `end_turn`, `cancelled`, `max_tokens`, or `refusal`. The session stays open for the next question.
+The agent's actual text response streams in word by word. When it's done, it sends a stop reason: `end_turn`, `cancelled`, `max_tokens`, or `refusal`. The session stays open — ready for the next question.
 
-This is the part that surprised me: every step is inspectable. I could see every JSON-RPC message flowing between my app and the agent. The protocol is completely transparent.
+This transparency is what surprised me most. I could see **every** JSON-RPC message flowing between my app and the agent. Nothing is hidden. If something goes wrong, you can see exactly where.
+
+---
 
 ## The moment it clicked
 
 I had all three agents running — Claude Code, Codex, Kiro CLI — each as a separate child process, each with its own ACP session, all pointing at the same project folder.
 
+![Switching between agents in the same app — same project, different strategies](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/05-switch.png)
+
 I asked them all to add a test for a login function. Claude Code read six files before writing anything. Codex jumped straight to the test file. Kiro CLI checked the existing test patterns first, then wrote a focused test with half the tool calls.
 
-Same question. Same project. Same protocol. Completely different approaches.
+Same question. Same project. Same protocol. **Completely different approaches.**
 
 Then I switched agents mid-project. The new agent couldn't see the old conversation — each session has its own history. But it could read every file the previous agent had written. Because the files are on disk. The protocol just connects the conversation to the filesystem.
 
-That's when ACP clicked for me. It's not about making agents identical. It's about making them **interchangeable**. You pick the one that works for the task at hand.
+That's when ACP clicked for me. **It's not about making agents identical. It's about making them interchangeable.** You pick the one that works best for the task at hand — just like you'd pick a screwdriver or a wrench from the same toolbox.
+
+---
 
 ## Forty-three lines
 
-The protocol is simple enough that a working client fits in 43 lines of Python. Standard library only — no dependencies.
+The protocol is simple enough that a working client fits in **43 lines of Python**. Standard library only — no dependencies, no SDK.
 
-Launch a child process with `subprocess.Popen`. Send `initialize`. Open a session. Send a prompt. Loop through notifications until the response arrives. Handle permission requests by auto-approving. Close the pipe.
+Here's what those lines do:
+
+1. Launch the agent as a child process (`subprocess.Popen`)
+2. Send `initialize` — the handshake
+3. Open a session with `session/new`
+4. Send a prompt — the user's question
+5. Loop through notifications until the response arrives
+6. Auto-approve permission requests
+7. Close the pipe
 
 Each line maps directly to a protocol step. There's no SDK hiding the complexity because there isn't much complexity to hide.
 
 I turned those 43 lines into the multi-agent chat app I described at the beginning. Add an agent dropdown, give each agent its own process and session, and you have a tool where switching between AI agents is as simple as switching browser tabs.
 
+---
+
 ## What's coming
 
-ACP already works for local agents over stdio. The spec is also defining remote agents — same JSON-RPC messages, but over HTTP or WebSocket instead of pipes. Same protocol, different transport.
+ACP already works for local agents over stdio. The spec is also defining **remote agents** — same JSON-RPC messages, but over HTTP or WebSocket instead of pipes. Same protocol, different transport. This means agents could run in the cloud instead of on your machine.
 
-The ecosystem is moving fast. The protocol already handles things I haven't covered here — structured forms the agent can present to the user, context compaction when conversations get long, token usage and cost tracking, and extensibility through custom methods that won't collide with the official spec.
+The protocol already handles things I haven't covered here: structured forms the agent can present to the user, context compaction when conversations get long, token usage and cost tracking, and extensibility through custom methods.
 
 ACP is an open protocol, actively developed at [agentclientprotocol.com](https://agentclientprotocol.com).
 
