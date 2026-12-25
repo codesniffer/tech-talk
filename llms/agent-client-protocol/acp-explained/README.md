@@ -178,33 +178,9 @@ Sessions aren't just created and abandoned. The protocol defines a full lifecycl
 | `session/delete` | Permanently remove a session |
 | `session/set_title` | Give a session a human-readable name |
 
-Here's how sessions move through states:
+Here's how sessions move through states — `session/new` creates an active session, `session/close` suspends it (restorable via `load` or `resume`), and `session/delete` removes it permanently:
 
-```
-                 session/new
-                     │
-                     ▼
-              ┌─────────────┐
-              │    ACTIVE    │◄──── session/load
-              │              │◄──── session/resume
-              └──────┬───────┘
-                     │
-              session/close
-                     │
-                     ▼
-              ┌─────────────┐
-              │    CLOSED    │
-              │ (restorable) │
-              └──────┬───────┘
-                     │
-             session/delete
-                     │
-                     ▼
-              ┌─────────────┐
-              │   DELETED    │
-              │ (permanent)  │
-              └─────────────┘
-```
+<p align="center"><img src="diagrams/06-session-lifecycle.png" width="400" alt="Session state machine: session/new creates ACTIVE, session/close moves to CLOSED (restorable), session/delete moves to DELETED (permanent). load and resume restore a closed session back to ACTIVE."></p>
 
 Each method beyond `session/new` requires the agent to advertise the matching capability during initialization. This is the capability negotiation from Section 3 at work — the app only calls what the agent said it supports.
 
