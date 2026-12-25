@@ -38,7 +38,7 @@ Every message is a single line of JSON. There are only two kinds: **requests** (
 
 Getting from "app launched agent" to "agent answering questions" takes four steps. I remember drawing this on a whiteboard to convince myself it was really this simple:
 
-![The four-step lifecycle: initialize, authenticate, session, prompt](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/03-lifecycle.png)
+![Four steps: Handshake → Auth (optional) → Session → Prompt, with a loop arrow back to Prompt](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/lifecycle.png)
 
 First, a **handshake**: the app tells the agent what it can offer (file access, terminal, browser), and the agent replies with its own capabilities. It's like two people exchanging business cards before getting to work.
 
@@ -74,7 +74,9 @@ I was looking at every message flowing between my app and the agent. Nothing hid
 
 ## Putting it together: a mini client
 
-Here's what a complete ACP conversation looks like in code:
+![The complete flow: spawn → initialize → session/new → session/prompt → loop (thinking, tool_call, permission, message_chunk, end_turn)](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/mini-client-flow.png)
+
+Here's what that flow looks like in code:
 
 ```python
 agent = spawn("claude-code", stdin=PIPE, stdout=PIPE)
