@@ -76,9 +76,11 @@ I was looking at every message flowing between my app and the agent. Nothing hid
 
 By this point I had all three agents running — Claude Code, Codex, and Kiro CLI — each as its own child process, each with its own ACP session, all pointed at the same project folder.
 
-![Switching between agents in the same app — same project, different strategies](https://raw.githubusercontent.com/codesniffer/tech-talk/main/llms/agent-client-protocol/acp-explained/diagrams/05-switch.png)
+I gave them all the same task: add a test for a login function. Here's what each one did:
 
-I gave them all the same task: add a test for a login function. Claude Code read six files before writing anything. Codex jumped straight to the test file. Kiro CLI checked existing test patterns first, then wrote a focused test with half the tool calls.
+![Three agents, same prompt, different strategies — Claude Code reads everything first, Codex iterates fast, Kiro CLI writes once](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/agents-compared.png)
+
+Claude Code read six files before writing anything — **The Researcher**. Codex jumped straight to editing and ran three edit-test-fix cycles — **The Builder**. Kiro CLI searched for existing patterns, read one file, and wrote a focused test in half the calls — **The Surgeon**.
 
 Same question. Same project. Same protocol. Completely different strategies.
 
