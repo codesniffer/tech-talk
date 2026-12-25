@@ -84,11 +84,40 @@ The agent doesn't just think and respond. It **acts**. It reads files, edits cod
 
 ![Claude Code mid-turn — thinking, reading files, requesting permission to edit, and streaming its response](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/claude-turn.png)
 
-Each update includes a `kind` field — `read`, `edit`, `execute`, `search`, or `think` — which tells your app what icon to show and how to display the action. As the tool runs, status updates flow: `pending` → `in_progress` → `completed` or `failed`.
+Under the hood, every one of those steps is a JSON-RPC message. When the agent starts reading a file, your app receives a notification like this:
 
-Before anything risky — writing a file, running a shell command — the agent sends a **permission request**. Your app shows the user three choices: "Allow once," "Always allow," or "Reject." The agent remembers "always" decisions for the rest of the session, so you're not clicking "allow" on every file read.
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "session/update",
+  "params": {
+    "kind": "tool_call",
+    "title": "Reading auth.py",
+    "status": "in_progress"
+  }
+}
+```
 
-The agent's actual text response streams in word by word. When it's done, it sends a stop reason: `end_turn`, `cancelled`, `max_tokens`, or `refusal`. The session stays open — ready for the next question.
+That `kind` field — `read`, `edit`, `execute`, `search`, or `think` — tells your app what icon to show. The `status` field updates as the tool runs: `pending` → `in_progress` → `completed` or `failed`.
+
+When the agent wants to do something risky — write a file, run a shell command — it sends a **permission request**:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "session/permission",
+  "params": {
+    "tool": "edit",
+    "path": "tests/test_auth.py",
+    "description": "Add test_login_success and test_login_invalid_password"
+  }
+}
+```
+
+Your app shows the user three choices: "Allow once," "Always allow," or "Reject." The agent remembers "always" decisions for the rest of the session, so you're not clicking "allow" on every file read.
+
+The agent's actual text response streams in word by word as `agent_message_chunk` notifications. When it's done, it sends a stop reason: `end_turn`, `cancelled`, `max_tokens`, or `refusal`. The session stays open — ready for the next question.
 
 This transparency is what surprised me most. I could see **every** JSON-RPC message flowing between my app and the agent. Nothing is hidden. If something goes wrong, you can see exactly where.
 
