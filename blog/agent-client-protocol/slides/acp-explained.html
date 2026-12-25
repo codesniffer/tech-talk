@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Agent Client Protocol, Explained</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+<style>
+  :root {
+    --r-background-color: #0f172a;
+    --r-main-color: #e2e8f0;
+    --r-heading-color: #f8fafc;
+    --r-link-color: #818cf8;
+    --r-link-color-hover: #a5b4fc;
+    --r-selection-background-color: #6366f180;
+  }
+  .reveal { font-size: 32px; }
+  .reveal h1 { font-size: 2.2em; font-weight: 700; }
+  .reveal h2 { font-size: 1.5em; font-weight: 600; color: #818cf8; }
+  .reveal h3 { font-size: 1.1em; font-weight: 500; color: #94a3b8; }
+  .reveal ul { text-align: left; }
+  .reveal li { margin-bottom: 0.4em; font-size: 0.85em; }
+  .reveal img { border: none !important; box-shadow: none !important; background: none !important; }
+  .reveal pre { font-size: 0.55em; box-shadow: 0 4px 20px #0004; border-radius: 8px; }
+  .reveal code { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+  .reveal .subtitle { color: #94a3b8; font-size: 0.6em; margin-top: 0.5em; }
+  .reveal .big { font-size: 1.4em; font-weight: 600; color: #f8fafc; }
+  .reveal .accent { color: #818cf8; }
+  .reveal .dim { color: #64748b; font-size: 0.75em; }
+  .reveal .two-col { display: flex; gap: 2em; align-items: center; }
+  .reveal .two-col > * { flex: 1; }
+  .reveal table { font-size: 0.7em; margin: 0 auto; }
+  .reveal table th { background: #1e293b; color: #818cf8; }
+  .reveal table td { background: #0f172a; }
+  .reveal .highlight-box {
+    background: #1e293b; border-left: 4px solid #818cf8;
+    padding: 0.6em 1em; border-radius: 6px; font-size: 0.85em;
+    text-align: left; margin: 0.5em 0;
+  }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- 1. Title -->
+<section>
+  <h1>The Agent Client Protocol</h1>
+  <h3>Explained</h3>
+  <p class="subtitle">How apps talk to AI agents — the LSP for coding agents</p>
+  <p class="dim">12 sections · diagrams · code · demos</p>
+</section>
+
+<!-- 2. The Problem -->
+<section>
+  <h2>The Problem</h2>
+  <p class="big">N apps × M agents = N×M integrations</p>
+  <br>
+  <ul>
+    <li>Claude Code, Codex, Kiro CLI all need file access, terminal, permissions</li>
+    <li>VS Code, Zed, IntelliJ each build custom integrations</li>
+    <li>3 apps × 3 agents = <strong>9 integrations</strong> — and growing</li>
+  </ul>
+</section>
+
+<!-- 3. ACP = LSP for AI agents -->
+<section>
+  <h2>ACP = LSP for AI Agents</h2>
+  <p>Each agent implements it once. Each app implements it once.</p>
+  <img src="../../../llms/agent-client-protocol/acp-explained/diagrams/01-n-by-m.png" alt="N×M problem vs ACP" style="max-height: 420px;">
+</section>
+
+<!-- 4. Transport -->
+<section>
+  <h2>Transport</h2>
+  <h3>JSON-RPC 2.0 over stdio</h3>
+  <img src="../../../llms/agent-client-protocol/02-protocol/diagrams/01-pipe.png" alt="stdin/stdout pipes" style="max-height: 280px;">
+  <div class="highlight-box">
+    App launches agent as a child process.<br>
+    Messages flow through <strong>stdin</strong> (in) and <strong>stdout</strong> (out).<br>
+    No sockets. No ports. Just pipes.
+  </div>
+</section>
+
+<!-- 5. Two message types -->
+<section>
+  <h2>Two Message Types</h2>
+  <div class="two-col">
+    <div>
+      <h3>Request (has <code>id</code>)</h3>
+      <pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "session/new",
+  "params": { ... }
+}</code></pre>
+      <p class="dim">Must get a response</p>
+    </div>
+    <div>
+      <h3>Notification (no <code>id</code>)</h3>
+      <pre><code class="language-json">{
+  "jsonrpc": "2.0",
+  "method": "session/update",
+  "params": { ... }
+}</code></pre>
+      <p class="dim">Fire-and-forget</p>
+    </div>
+  </div>
+  <p style="margin-top:0.8em;">28 methods. All built on these two patterns.</p>
+</section>
+
+<!-- 6. Handshake -->
+<section>
+  <h2>Connect — The Handshake</h2>
+  <p>Both sides declare capabilities before any work happens</p>
+  <img src="../../../llms/agent-client-protocol/acp-explained/diagrams/03-lifecycle.png" alt="Launch → initialize → authenticate → session/new → session/prompt" style="max-height: 350px;">
+  <div class="highlight-box">
+    App: "I offer file access and terminal"<br>
+    Agent: "I accept images, can load/resume sessions, no auth needed"
+  </div>
+</section>
+
+<!-- 7. Sessions -->
+<section>
+  <h2>Sessions</h2>
+  <h3>A conversation tied to a project folder</h3>
+  <img src="../../../llms/agent-client-protocol/02-protocol/diagrams/02-setup.png" alt="initialize → session/new → session/prompt" style="max-height: 300px;">
+  <pre><code class="language-json">{
+  "method": "session/new",
+  "params": {
+    "cwd": "/home/user/my-project",
+    "mcpServers": []
+  }
+}</code></pre>
+</section>
+
+<!-- 8. Session lifecycle -->
+<section>
+  <h2>Session Lifecycle</h2>
+  <img src="../../../llms/agent-client-protocol/acp-explained/diagrams/06-session-lifecycle.png" alt="ACTIVE → CLOSED → DELETED state machine" style="max-height: 480px;">
+</section>
+
+<!-- 9. Turns -->
+<section>
+  <h2>Turns — The Heartbeat</h2>
+  <p>One cycle: prompt → stream → respond</p>
+  <img src="../../../llms/agent-client-protocol/02-protocol/diagrams/03-turn.png" alt="Turn sequence diagram" style="max-height: 400px;">
+  <p class="dim">session/prompt → tool_call, agent_message_chunk, ... → response with stopReason</p>
+</section>
+
+<!-- 10. Streaming updates -->
+<section>
+  <h2>Streaming Updates</h2>
+  <div class="two-col">
+    <div>
+      <h3>Tool calls</h3>
+      <pre><code class="language-json">{
+  "sessionUpdate": "tool_call",
+  "title": "Reading auth.py",
+  "kind": "read",
+  "status": "pending"
+}</code></pre>
+      <p class="dim">read · edit · execute · search · fetch · think</p>
+    </div>
+    <div>
+      <h3>Message chunks</h3>
+      <pre><code class="language-json">{
+  "sessionUpdate": "agent_message_chunk",
+  "content": {
+    "type": "text",
+    "text": "I'll add a test..."
+  }
+}</code></pre>
+      <p class="dim">Streamed word by word</p>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Permissions -->
+<section>
+  <h2>Permission Requests</h2>
+  <p>Agent asks before risky actions. App decides.</p>
+  <pre><code class="language-json">{
+  "method": "session/request_permission",
+  "params": {
+    "options": [
+      { "name": "Allow once",    "kind": "allow_once" },
+      { "name": "Always allow",  "kind": "allow_always" },
+      { "name": "Reject",        "kind": "reject_once" }
+    ]
+  }
+}</code></pre>
+  <p class="dim">"Always" decisions remembered for the session</p>
+</section>
+
+<!-- 12. Capabilities -->
+<section>
+  <h2>Capabilities</h2>
+  <h3>Filesystem · Terminal · MCP · Plans</h3>
+  <img src="../../../llms/agent-client-protocol/acp-explained/diagrams/02-where-acp-sits.png" alt="App ↔ ACP ↔ Agent ↔ LLM + MCP" style="max-height: 320px;">
+  <ul>
+    <li><strong>Filesystem</strong> — reads/writes mediated by the app (diffs, policies)</li>
+    <li><strong>Terminal</strong> — commands run in the app's sandbox</li>
+    <li><strong>MCP</strong> — agent ↔ external tools (databases, APIs)</li>
+    <li><strong>Plans & modes</strong> — agent shares intent before acting</li>
+  </ul>
+</section>
+
+<!-- 13. Remote agents -->
+<section>
+  <h2>Remote Agents</h2>
+  <p class="big">Same protocol, different transport</p>
+  <br>
+  <table>
+    <tr><th></th><th>Local</th><th>Remote</th></tr>
+    <tr><td><strong>Transport</strong></td><td>stdin/stdout</td><td>HTTP / WebSocket</td></tr>
+    <tr><td><strong>Process</strong></td><td>Child process</td><td>Separate server</td></tr>
+    <tr><td><strong>Protocol</strong></td><td colspan="2" style="text-align:center;">Identical</td></tr>
+  </table>
+  <br>
+  <p class="dim">Swap local ↔ cloud with zero protocol changes</p>
+</section>
+
+<!-- 14. Multi-agent demo -->
+<section>
+  <h2>See It in Action</h2>
+  <h3>One app, three agents, same project folder</h3>
+  <img src="../../../llms/agent-client-protocol/01-bridge/diagrams/03-trip-planner.png" alt="Chat app with agent dropdown" style="max-height: 400px;">
+</section>
+
+<!-- 15. Same question, different agents -->
+<section>
+  <h2>Same Question, Different Agents</h2>
+  <div style="display: flex; gap: 0.5em; justify-content: center;">
+    <div style="text-align:center;">
+      <img src="../../../llms/agent-client-protocol/03-hands-on/images/claude.png" alt="Claude Code" style="max-height: 320px;">
+      <p class="dim">Claude Code — 8 calls</p>
+    </div>
+    <div style="text-align:center;">
+      <img src="../../../llms/agent-client-protocol/03-hands-on/images/codex.png" alt="Codex" style="max-height: 320px;">
+      <p class="dim">Codex — 8 calls</p>
+    </div>
+    <div style="text-align:center;">
+      <img src="../../../llms/agent-client-protocol/03-hands-on/images/kiro.png" alt="Kiro CLI" style="max-height: 320px;">
+      <p class="dim">Kiro CLI — 4 calls</p>
+    </div>
+  </div>
+  <p>Same protocol. Same folder. Different strategies.</p>
+</section>
+
+<!-- 16. 43-line client -->
+<section>
+  <h2>A Working ACP Client</h2>
+  <h3>43 lines of Python. No dependencies.</h3>
+  <pre><code class="language-python">agent = subprocess.Popen(cmd, stdin=PIPE, stdout=PIPE)
+
+call("initialize",     { protocolVersion: 1, ... })
+call("session/new",    { cwd: os.getcwd(), ... })
+call("session/prompt", { prompt: [{ text: "..." }] })</code></pre>
+  <table>
+    <tr><td><code>Popen</code></td><td>Transport — stdio</td></tr>
+    <tr><td><code>initialize</code></td><td>Handshake</td></tr>
+    <tr><td><code>session/new</code></td><td>Open session</td></tr>
+    <tr><td><code>session/prompt</code></td><td>Send turn</td></tr>
+  </table>
+</section>
+
+<!-- 17. The full picture -->
+<section>
+  <h2>The Full Picture</h2>
+  <ul>
+    <li><strong>Elicitations</strong> — structured forms, not just yes/no</li>
+    <li><strong>Context compaction</strong> — summarize to free the context window</li>
+    <li><strong>Usage & cost</strong> — tokens consumed, running cost</li>
+    <li><strong>Extensibility</strong> — <code>_meta</code> fields, custom methods, custom capabilities</li>
+  </ul>
+  <br>
+  <div class="highlight-box">
+    An app that ignores fields it doesn't understand keeps working as agents add features.
+  </div>
+</section>
+
+<!-- 18. Go further -->
+<section>
+  <h2>Go Further</h2>
+  <br>
+  <ul>
+    <li><a href="README.md">The full article</a> — 12 sections, all the JSON, all the diagrams</li>
+    <li><a href="../03-hands-on/README.md">Hands-on lab</a> — build a multi-agent chat app</li>
+    <li><a href="../04-screens/README.md">Every screen</a> — run it from your phone</li>
+    <li><a href="https://agentclientprotocol.com">agentclientprotocol.com</a> — official spec (28 methods)</li>
+  </ul>
+  <br>
+  <p class="big" style="margin-top:1em;">ACP is the LSP for AI agents.</p>
+  <p class="dim">Open protocol · Growing ecosystem · Ship today</p>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+<script>
+Reveal.initialize({
+  hash: true,
+  slideNumber: true,
+  transition: 'slide',
+  plugins: [RevealHighlight]
+});
+</script>
+</body>
+</html>
