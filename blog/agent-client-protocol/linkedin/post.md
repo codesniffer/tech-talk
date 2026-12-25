@@ -1,24 +1,24 @@
-# LinkedIn post
-
-One post for the whole series. Attach `acp-at-a-glance.png` (in this folder), and replace `[Medium link]` with the Part 1 Medium URL before you post.
+# LinkedIn Post — ACP Explained
 
 ---
 
-Every AI coding agent has its own app. Want a second opinion from another agent? You open a different tool and start over.
+Three apps. Three AI agents. Nine custom integrations. Sound familiar?
 
-The Agent Client Protocol (ACP) fixes that. It's an open standard for how an app talks to an AI agent, the way a travel adapter lets one plug fit any socket.
+That's the problem the Agent Client Protocol (ACP) solves — and I wrote a guide that explains it the way a networking textbook explains TCP/IP.
 
-→ Apps: code editors (Zed, JetBrains, VS Code), notes (Obsidian, Jupyter), team chat (Slack, Telegram), phone and web apps, or one you build yourself.
+ACP is the LSP for AI agents. Just like the Language Server Protocol let every editor work with every programming language, ACP lets any app — VS Code, IntelliJ, a CLI, a web app — run any AI coding agent through one standard protocol.
 
-→ Agents: Kiro CLI, Gemini CLI and GitHub Copilot CLI speak ACP natively. Claude Code and Codex join through small adapters.
+The whole thing runs on JSON-RPC over stdin/stdout pipes. 28 methods. Two message types: requests (which expect a reply) and notifications (fire-and-forget). That's the entire foundation.
 
-→ The messages: a handful of JSON-RPC calls. initialize, session/new, session/prompt, then the agent streams updates, asks permission, and says when it's done.
+What surprised me most: I built a working ACP client in 43 lines of Python. No dependencies. It launches an agent, opens a session, sends a prompt, handles streaming updates and permission requests, and prints the result.
 
-Switch the agent inside the same app and your files carry over. Only the agent's chat memory starts fresh.
+Then I built a multi-agent chat app on top of it. You pick Claude Code, Codex, or Kiro CLI from a dropdown, ask the same question, and watch each agent take a completely different approach — different tool calls, different strategies, same protocol. Switch agents mid-project and files carry over because they're on disk. Only chat history resets.
 
-I wrote a five-part series that goes from the idea to the messages, a runnable lab with three real agents, using it from a phone, and the design behind it. No agent account needed to try the lab.
+The guide covers the full stack: transport, capability handshake, sessions with a state machine lifecycle, streaming turns, permissions, filesystem and terminal access, MCP integration, remote agents, and extensibility.
 
-📖 Medium: [Medium link]
-💻 Code, diagrams and lab: https://github.com/codesniffer/tech-talk
+If you're building tools that interact with AI agents — or just curious how your editor actually talks to them — this might save you some time.
 
-#AIAgents #OpenSource #SoftwareDevelopment
+Full article (12 sections, ~25 min read):
+https://github.com/codesniffer/tech-talk/blob/main/llms/agent-client-protocol/acp-explained/README.md
+
+#AgentClientProtocol #ACP #AIAgents #SoftwareEngineering #DeveloperTools
