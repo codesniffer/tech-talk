@@ -74,7 +74,13 @@ I was looking at every message flowing between my app and the agent. Nothing hid
 
 ## Putting it together: a mini client
 
-To make this concrete, here's what a simple ACP client actually looks like. This is pseudocode, but every line maps to a real protocol call:
+Here's what a full conversation looks like on the wire. Every arrow is a JSON-RPC message over stdin/stdout:
+
+![ACP message sequence — one complete turn showing requests, responses, and notifications with actual JSON-RPC envelopes](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/sequence.png)
+
+The yellow arrows are **requests** (they have an `id` and expect a response). The green arrows are **responses** (they match a request's `id`). The purple arrows are **notifications** (no `id`, fire-and-forget). Notice how the orange permission request is the only time the *agent* asks and waits for the *app*.
+
+Now here's the code that handles that entire sequence. This is pseudocode, but every line maps directly to the diagram above:
 
 ```python
 # 1. Launch the agent and handshake
@@ -126,9 +132,9 @@ The real Python client in my guide is 43 lines — not much longer than this pse
 
 By this point I had all three agents running — Claude Code, Codex, and Kiro CLI — each as its own child process, each with its own ACP session, all pointed at the same project folder.
 
-I gave them all the same task: add a test for a login function. Here's what each one did:
+I gave them all the same task: add a test for a login function. Here's what each conversation looked like:
 
-![Three agents, same prompt, different strategies — Claude Code reads everything first, Codex iterates fast, Kiro CLI writes once](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/agents-compared.png)
+![Three chat conversations side by side — same user prompt, different agent strategies and responses](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/chat-compared.png)
 
 Claude Code read six files before writing anything — **The Researcher**. Codex jumped straight to editing and ran three edit-test-fix cycles — **The Builder**. Kiro CLI searched for existing patterns, read one file, and wrote a focused test in half the calls — **The Surgeon**.
 
