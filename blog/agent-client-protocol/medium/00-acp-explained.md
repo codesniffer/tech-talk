@@ -74,59 +74,26 @@ I was looking at every message flowing between my app and the agent. Nothing hid
 
 ## Putting it together: a mini client
 
-Here's what a full conversation looks like on the wire. Every arrow is a JSON-RPC message over stdin/stdout:
-
-![ACP message sequence — one complete turn showing requests, responses, and notifications with actual JSON-RPC envelopes](https://raw.githubusercontent.com/codesniffer/tech-talk/blog/acp-explained-medium/blog/agent-client-protocol/medium/images/sequence.png)
-
-The yellow arrows are **requests** (they have an `id` and expect a response). The green arrows are **responses** (they match a request's `id`). The purple arrows are **notifications** (no `id`, fire-and-forget). Notice how the orange permission request is the only time the *agent* asks and waits for the *app*.
-
-Now here's the code that handles that entire sequence. This is pseudocode, but every line maps directly to the diagram above:
+Here's what a complete ACP conversation looks like in code:
 
 ```python
-# 1. Launch the agent and handshake
 agent = spawn("claude-code", stdin=PIPE, stdout=PIPE)
-send(agent, { method: "initialize", id: 1,
-              params: { capabilities: ["files", "terminal"] } })
-response = read(agent)                      # agent sends back its capabilities
-print("Connected! Agent supports:", response.capabilities)
 
-# 2. Open a session
-send(agent, { method: "session/new", id: 2,
-              params: { cwd: "/my/project" } })
-session = read(agent)
-print("Session started:", session.id)       # e.g. "a3f8...c21d"
+send(agent, "initialize")          # → handshake, get capabilities
+send(agent, "session/new")         # → get session id
+send(agent, "session/prompt",      # → ask the question
+     message="Add a test for the login function")
 
-# 3. Send a prompt and watch the agent work
-send(agent, { method: "session/prompt", id: 3,
-              params: { sessionId: session.id,
-                        message: "Add a test for the login function" } })
-
-# 4. Loop through everything the agent does
-while True:
-    msg = read(agent)
-
-    if msg.kind == "thinking":
-        print(f"[{session.id}] Agent is thinking...")
-
-    elif msg.kind == "tool_call":
-        print(f"[{session.id}] Tool: {msg.title} — {msg.status}")
-        # e.g. "Tool: Reading auth.py — completed"
-
-    elif msg.kind == "permission":
-        print(f"[{session.id}] Agent wants to: {msg.description}")
-        send(agent, { id: msg.id, result: "allow" })   # auto-approve
-
-    elif msg.kind == "message_chunk":
-        print(msg.text, end="")             # stream the response
-
-    elif msg.kind == "end_turn":
-        print(f"\n[{session.id}] Done. Reason: {msg.stop_reason}")
-        break
+# now loop — the agent streams back everything it does
+for msg in agent:
+    if msg.kind == "thinking":     print("Agent is thinking...")
+    if msg.kind == "tool_call":    print(f"{msg.title} — {msg.status}")
+    if msg.kind == "permission":   send(agent, allow=True)
+    if msg.kind == "message_chunk": print(msg.text, end="")
+    if msg.kind == "end_turn":     break
 ```
 
-That's it. Spawn, handshake, session, prompt, loop. Every `if` branch maps to a different kind of ACP notification. The agent tells you what it's doing, your code decides how to display it.
-
-The real Python client in my guide is 43 lines — not much longer than this pseudocode.
+Three calls to set up. One loop to handle everything the agent does. The real Python client is 43 lines — not much longer than this.
 
 ## The moment it clicked
 
